@@ -24,8 +24,8 @@ impl<E: Embedder, S: NoteStore> Memory<E, S> {
         Self { embedder, store }
     }
 
-    /// Saves the note and returns its ID.
-    pub async fn remember(&self, text: &str) -> Result<String> {
+    /// Saves the note and returns its ID. The source says where the text came from.
+    pub async fn remember(&self, text: &str, source: Option<&str>) -> Result<String> {
         let embedding = self.embedder.embed_note(text)?;
         let id = Uuid::new_v4().to_string();
         self.store
@@ -33,6 +33,7 @@ impl<E: Embedder, S: NoteStore> Memory<E, S> {
                 id: id.clone(),
                 text: text.to_owned(),
                 created_at: Utc::now(),
+                source: source.map(str::to_owned),
                 embedding,
             })
             .await?;
@@ -165,6 +166,10 @@ mod tests {
         }
 
         async fn nearest(&self, _: &Embedding, _: usize) -> Result<Vec<Match>> {
+            unreachable!()
+        }
+
+        async fn forget(&self, _: &str) -> Result<u64> {
             unreachable!()
         }
 

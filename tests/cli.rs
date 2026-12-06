@@ -145,6 +145,62 @@ fn invalid_notes_are_rejected_and_change_nothing() {
 }
 
 #[test]
+fn notes_keep_a_source_that_forget_removes() {
+    let work = Workspace::new();
+    let db = work.db("sources");
+    let path = db.to_str().unwrap();
+    let query = "How long do we keep snapshots?";
+
+    let remember = |text: &str, source: &str| {
+        work.ok(&["--db", path, "remember", "--source", source, "--", text])
+            .trim()
+            .to_owned()
+    };
+    let kept = remember("Snapshot retention is 30 days.", "note-8841");
+    remember("Backups run at 02:00 UTC.", "it's a note");
+    let plain = work.remember(&db, "Snapshots are encrypted.");
+
+    let rows = work.recall(&db, "recall", false, query);
+    let source = |id: &str| {
+        rows.iter()
+            .find(|row| row["id"] == id)
+            .unwrap()
+            .get("source")
+    };
+    assert_eq!(source(&kept).unwrap(), "note-8841");
+    assert!(source(&plain).is_none(), "recall invented a source");
+
+    let error = work.fails(&["--db", path, "remember", "--source", " ", "x"]);
+    assert!(error.contains("source cannot be empty"), "{error}");
+
+    for (source, removed) in [("note-8841", "1"), ("note-8841", "0"), ("it's a note", "1")] {
+        assert_eq!(
+            work.ok(&["--db", path, "forget", "--source", source])
+                .trim(),
+            removed
+        );
+    }
+    let rows = work.recall(&db, "recall", false, query);
+    assert_eq!(ids(&rows), [plain.as_str()]);
+    let indices = db.join("notes.lance").join("_indices");
+    assert!(
+        indices
+            .read_dir()
+            .is_ok_and(|mut entries| entries.next().is_some()),
+        "forget did not index the source column"
+    );
+}
+
+#[test]
+fn forget_does_not_create_a_database() {
+    let work = Workspace::new();
+    let db = work.db("missing");
+    let output = work.ok(&["--db", db.to_str().unwrap(), "forget", "--source", "none"]);
+    assert_eq!(output.trim(), "0");
+    assert!(!db.exists());
+}
+
+#[test]
 fn notes_persist_between_processes() {
     let work = Workspace::new();
     let db = work.db("persist");

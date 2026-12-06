@@ -11,13 +11,16 @@ use chrono::DateTime;
 use futures::TryStreamExt;
 use lancedb::{
     Connection, DistanceType, Error, Table,
+    index::Index,
     query::{ExecutableQuery, QueryBase, Select},
+    table::{OptimizeAction, OptimizeOptions},
 };
 
 use crate::memory::{Embedding, Match, ModelId, NewNote, NoteStore, StoredNote};
 
 const TABLE: &str = "notes";
 const VECTOR: &str = "vector";
+const SOURCE: &str = "source";
 
 pub struct LanceStore {
     path: PathBuf,
@@ -84,7 +87,7 @@ impl NoteStore for LanceStore {
             .distance_type(DistanceType::Cosine)
             .bypass_vector_index()
             .only_if(model_filter(&query.model))
-            .select(Select::columns(&["id", "text", "created_at"]))
+            .select(Select::columns(&["id", "text", "created_at", SOURCE]))
             .limit(limit)
             .execute()
             .await
@@ -95,6 +98,10 @@ impl NoteStore for LanceStore {
             let ids = column::<StringArray>(&batch, "id")?;
             let texts = column::<StringArray>(&batch, "text")?;
             let timestamps = column::<TimestampMicrosecondArray>(&batch, "created_at")?;
+            let sources = batch
+                .column_by_name(SOURCE)
+                .and_then(|array| array.as_any().downcast_ref::<StringArray>())
+                .context("missing source column")?;
             let distances = column::<Float32Array>(&batch, "_distance")?;
             for index in 0..batch.num_rows() {
                 let cosine_distance = distances.value(index);
@@ -104,6 +111,9 @@ impl NoteStore for LanceStore {
                     text: texts.value(index).to_owned(),
                     created_at: DateTime::from_timestamp_micros(timestamps.value(index))
                         .context("invalid note creation time")?,
+                    source: sources
+                        .is_valid(index)
+                        .then(|| sources.value(index).to_owned()),
                     cosine_distance,
                     rerank_score: None,
                 });
@@ -116,6 +126,18 @@ impl NoteStore for LanceStore {
                 .then_with(|| left.id.cmp(&right.id))
         });
         Ok(matches)
+    }
+
+    async fn forget(&self, source: &str) -> Result<u64> {
+        let Some(table) = self.open_notes().await? else {
+            return Ok(0);
+        };
+        index_sources(&table).await?;
+        let result = table
+            .delete(&format!("{SOURCE} = '{}'", sql_escape(source)))
+            .await
+            .context("delete notes by source")?;
+        Ok(result.num_deleted_rows)
     }
 
     async fn all(&self, model: &ModelId) -> Result<Vec<StoredNote>> {
@@ -166,6 +188,29 @@ impl NoteStore for LanceStore {
     }
 }
 
+/// Builds the index on the source column, or brings it up to date with new
+/// notes. Writers never call this, because an index build conflicts with a
+/// concurrent first write to the table.
+async fn index_sources(table: &Table) -> Result<()> {
+    let indexed = table
+        .list_indices()
+        .await?
+        .iter()
+        .any(|index| index.columns == [SOURCE]);
+    if indexed {
+        table
+            .optimize(OptimizeAction::Index(OptimizeOptions::default()))
+            .await
+            .map(drop)
+    } else {
+        table
+            .create_index(&[SOURCE], Index::BTree(Default::default()))
+            .execute()
+            .await
+    }
+    .context("index note sources")
+}
+
 /// Selects the notes that the model embedded.
 fn model_filter(model: &ModelId) -> String {
     format!(
@@ -193,6 +238,7 @@ fn note_batch(note: &NewNote) -> Result<RecordBatch> {
         Field::new("created_at", created_at.data_type().clone(), false),
         Field::new("embedding_model", DataType::Utf8, false),
         Field::new("embedding_revision", DataType::Utf8, false),
+        Field::new(SOURCE, DataType::Utf8, true),
         Field::new(VECTOR, vector.data_type().clone(), false),
     ]);
     Ok(RecordBatch::try_new(
@@ -203,6 +249,7 @@ fn note_batch(note: &NewNote) -> Result<RecordBatch> {
             Arc::new(created_at),
             Arc::new(StringArray::from(vec![embedding.model.name.as_str()])),
             Arc::new(StringArray::from(vec![embedding.model.revision.as_str()])),
+            Arc::new(StringArray::from(vec![note.source.as_deref()])),
             Arc::new(vector),
         ],
     )?)

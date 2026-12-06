@@ -38,6 +38,8 @@ pub struct NewNote {
     pub id: String,
     pub text: String,
     pub created_at: DateTime<Utc>,
+    /// The caller's identifier for the text that this note came from.
+    pub source: Option<String>,
     pub embedding: Embedding,
 }
 
@@ -55,6 +57,9 @@ pub struct Match {
     pub id: String,
     pub text: String,
     pub created_at: DateTime<Utc>,
+    /// The caller's identifier for the text that this note came from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
     /// Cosine distance from the query. A lower value means a closer match.
     pub cosine_distance: f32,
     #[serde(skip_serializing_if = "Option::is_none")]

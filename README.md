@@ -43,6 +43,8 @@ fmn recall "Where should we go for a quiet coffee?"
 
 Lower `cosine_distance` means a closer match. With `--rerank`, each match also has a `rerank_score`, and the matches are ordered by it, highest first.
 
+A source is an ID that you choose, such as a note ID or a URL. `fmn` stores it as given and does not embed it. Several notes can share one source. A match has a `source` key only when the note has a source. Use `fmn forget --source <id>` before you save new facts for a text that changed. The source column has a BTree index.
+
 Notes are stored in `./memories` by default. Use `--db <path>` to choose another directory.
 
 ## Usage
@@ -50,6 +52,8 @@ Notes are stored in `./memories` by default. Use `--db <path>` to choose another
 | Command | What it does |
 | --- | --- |
 | `fmn remember <note>` | Save a note and print its UUID. |
+| `fmn remember --source <id> <note>` | Save a note with the ID of the text it came from. `recall` returns the `source`. |
+| `fmn forget --source <id>` | Delete every note with that source and print how many it removed. |
 | `fmn recall <query>` | Print up to five matching notes as JSON. |
 | `fmn recall --rerank <query>` | Rerank the nearest 20 candidates before printing. |
 | `fmn visualise [--port 8765]` | Serve a map of the notes at `http://127.0.0.1:8765`. |

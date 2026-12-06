@@ -24,6 +24,9 @@ pub trait NoteStore {
     /// The result only includes notes that the query's model embedded.
     async fn nearest(&self, query: &Embedding, limit: usize) -> Result<Vec<Match>>;
 
+    /// Deletes every note saved with this source and returns how many it removed.
+    async fn forget(&self, source: &str) -> Result<u64>;
+
     /// Returns every note that the model embedded, oldest first.
     async fn all(&self, model: &ModelId) -> Result<Vec<StoredNote>>;
 }
