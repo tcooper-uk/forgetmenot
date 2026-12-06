@@ -44,4 +44,4 @@ The check copies the executable into a temporary workspace with a fresh home dir
 
 The GitHub Actions workflow runs these commands on native Linux x86-64 and macOS arm64 runners. [POC release workflow](.github/workflows/poc.yml)
 
-The Linux run recorded retrieval ranks, startup time, latency, and peak memory. [POC results](docs/poc-results.md)
+The Linux and Apple Silicon runs recorded retrieval ranks, startup time, latency, and peak memory. [POC results](docs/poc-results.md)
