@@ -75,6 +75,10 @@ impl Bge {
 }
 
 impl Embedder for Bge {
+    fn model(&self) -> &ModelId {
+        &self.id
+    }
+
     fn embed_note(&self, text: &str) -> Result<Embedding> {
         self.embed("note", "", text)
     }

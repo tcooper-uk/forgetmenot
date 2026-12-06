@@ -11,10 +11,11 @@ python3 scripts/setup.py                                   # download and verify
 cargo build --release --locked --offline --jobs 2          # build
 cargo fmt                                                  # format
 cargo clippy --release --locked --offline --jobs 2         # lint
+cargo test --release --locked --offline --jobs 2           # unit tests
 scripts/verify-offline.sh                                  # end-to-end check with networking blocked
 ```
 
-The build fails if `.assets/` is empty. Run `scripts/setup.py` first. There are no unit tests yet. `scripts/verify-offline.sh` is the main check, so run it after any change to behavior.
+The build fails if `.assets/` is empty. Run `scripts/setup.py` first. The unit tests cover the map projection, the note links, and the web server helpers. They use fake stores and need no models. `scripts/verify-offline.sh` is the main end-to-end check, so run it after any change to behavior.
 
 ## Architecture
 

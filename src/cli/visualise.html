@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forgetmenot</title>
+<style>
+:root { --bg:#fafaf7; --fg:#1d1d1b; --muted:#6b6b66; --dot:#3b6fb6; --hit:#d9480f; --line:#ddddd5; --edge:#3b6fb6; }
+@media (prefers-color-scheme: dark) { :root { --bg:#161614; --fg:#ecece6; --muted:#9a9a92; --dot:#7aa7e8; --hit:#ff8a4c; --line:#34342f; --edge:#7aa7e8; } }
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.4 system-ui,sans-serif; display:flex; flex-direction:column; height:100vh }
+header { display:flex; flex-wrap:wrap; gap:8px; padding:12px 16px; border-bottom:1px solid var(--line); align-items:center }
+h1 { font-size:16px; margin:0 12px 0 0 }
+input[type=search] { flex:1 1 240px; padding:6px 10px; font:inherit; color:inherit; background:transparent; border:1px solid var(--line); border-radius:6px }
+button { font:inherit; color:inherit; background:transparent; border:1px solid var(--line); border-radius:6px; padding:6px 10px; cursor:pointer }
+button[aria-pressed=true] { border-color:var(--dot); }
+main { flex:1; display:flex; min-height:0 }
+svg { flex:1; min-width:0; cursor:grab; touch-action:none } svg.dragging { cursor:grabbing }
+aside { width:320px; overflow:auto; border-left:1px solid var(--line); padding:12px 16px }
+aside li { margin-bottom:10px; list-style:none } aside ul { padding:0; margin:0 }
+aside li.link { cursor:pointer } aside li.link:hover { color:var(--dot) }
+.dist { color:var(--muted); font-size:12px } .hint { color:var(--muted); font-size:12px; margin-top:12px }
+#tip { position:fixed; max-width:360px; padding:8px 10px; background:var(--bg); border:1px solid var(--line); border-radius:6px; pointer-events:none; white-space:pre-wrap; display:none; box-shadow:0 2px 8px #0003 }
+circle { fill:var(--dot); fill-opacity:.75; cursor:pointer; transition:fill-opacity .12s }
+circle.hit { fill:var(--hit); fill-opacity:1 } circle.dim { fill-opacity:.15 }
+circle.sel { stroke:var(--fg); stroke-width:2 }
+line.edge { stroke:var(--edge); stroke-linecap:round } line.axis { stroke:var(--line) }
+text { fill:var(--muted); font-size:11px }
+@media (max-width:700px) { main { flex-direction:column } aside { width:auto; border-left:0; border-top:1px solid var(--line); max-height:35vh } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Forgetmenot</h1>
+  <form id="form" style="display:contents"><input id="q" type="search" placeholder="Recall: ask a question" aria-label="Recall query"><button>Recall</button></form>
+  <button id="map" aria-pressed="true" type="button">Map</button>
+  <button id="time" aria-pressed="false" type="button">Time line</button>
+</header>
+<main><svg id="svg" role="img" aria-label="Notes"></svg><aside><div id="status"></div><div id="detail"></div><ul id="hits"></ul><div class="hint">Drag to pan. Scroll to zoom. Click a note to see its neighbours. Double-click to reset.</div></aside></main>
+<div id="tip"></div>
+<script>
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+let data = { points: [], edges: [] }, query = null, hits = new Map(), view = "map";
+let selected = null, hover = null, cam = { k: 1, x: 0, y: 0 }, adjacent = [];
+
+function extent(values) {
+  let lo = Math.min(...values), hi = Math.max(...values);
+  if (!(hi > lo)) { lo -= 1; hi += 1 }
+  return [lo, hi];
+}
+
+function setData(map) {
+  data = map; adjacent = data.points.map(() => []);
+  for (const e of data.edges) { adjacent[e.source].push({ to: e.target, similarity: e.similarity }); adjacent[e.target].push({ to: e.source, similarity: e.similarity }) }
+  if (selected !== null && selected >= data.points.length) selected = null;
+}
+
+// Base layout in unit space, then the camera moves and zooms it.
+function layout() {
+  const svg = $("svg"), w = svg.clientWidth, h = svg.clientHeight, pad = 32;
+  const pts = data.points, time = p => Date.parse(p.created_at);
+  const xs = pts.map(p => view === "map" ? p.position[0] : time(p));
+  const ys = pts.map(p => p.position[view === "map" ? 1 : 0]);
+  if (query && view === "map") { xs.push(query[0]); ys.push(query[1]) }
+  const [x0, x1] = extent(xs), [y0, y1] = extent(ys);
+  const base = (v, lo, hi, size) => pad + (v - lo) / (hi - lo) * (size - 2 * pad);
+  const pos = (x, y) => [base(x, x0, x1, w) * cam.k + cam.x, (h - base(y, y0, y1, h)) * cam.k + cam.y];
+  return { w, h, pad, x0, x1, pos, at: pts.map((p, i) => pos(xs[i], ys[i])), query: query && view === "map" ? pos(query[0], query[1]) : null };
+}
+
+function draw() {
+  const svg = $("svg");
+  svg.replaceChildren();
+  const pts = data.points, active = hover ?? selected;
+  $("status").textContent = pts.length ? pts.length + " notes" : "No notes yet.";
+  renderDetail();
+  if (!pts.length) return;
+  const L = layout();
+  const add = (tag, attrs, text) => {
+    const el = document.createElementNS(NS, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    if (text) el.textContent = text;
+    svg.append(el); return el;
+  };
+  if (view === "time") {
+    add("line", { class: "axis", x1: L.pad, x2: L.w - L.pad, y1: L.h - L.pad, y2: L.h - L.pad });
+    add("text", { x: L.pad, y: L.h - 10 }, new Date(L.x0).toLocaleString());
+    add("text", { x: L.w - L.pad, y: L.h - 10, "text-anchor": "end" }, new Date(L.x1).toLocaleString());
+  }
+  const near = new Set(active === null ? [] : [active, ...adjacent[active].map(n => n.to)]);
+  for (const e of data.edges) {
+    const on = active !== null && (e.source === active || e.target === active);
+    const [x1, y1] = L.at[e.source], [x2, y2] = L.at[e.target];
+    add("line", { class: "edge", x1, y1, x2, y2, "stroke-width": on ? 1 + 3 * e.similarity : 1,
+      "stroke-opacity": on ? 0.9 : active === null ? 0.1 + 0.4 * e.similarity : 0.04 });
+  }
+  pts.forEach((p, i) => {
+    const hit = hits.has(p.id);
+    const cls = [hit ? "hit" : "", active !== null && !near.has(i) ? "dim" : "", i === selected ? "sel" : ""].join(" ");
+    const c = add("circle", { cx: L.at[i][0], cy: L.at[i][1], r: hit || i === active ? 8 : 5, class: cls });
+    c.addEventListener("pointerenter", () => { hover = i; draw() });
+    c.addEventListener("pointermove", e => {
+      const tip = $("tip");
+      tip.textContent = p.text + "\n" + new Date(p.created_at).toLocaleString() + (hit ? "\ndistance " + hits.get(p.id).toFixed(3) : "");
+      tip.style.display = "block";
+      tip.style.left = Math.min(e.clientX + 14, innerWidth - 380) + "px";
+      tip.style.top = e.clientY + 14 + "px";
+    });
+    c.addEventListener("pointerleave", () => { hover = null; $("tip").style.display = "none"; draw() });
+    c.addEventListener("click", e => { e.stopPropagation(); if (!moved) { selected = i === selected ? null : i; draw() } });
+  });
+  if (L.query) {
+    const [qx, qy] = L.query;
+    add("path", { d: `M${qx - 7},${qy}h14M${qx},${qy - 7}v14`, stroke: "var(--hit)", "stroke-width": 2 });
+  }
+}
+
+function renderDetail() {
+  const box = $("detail");
+  box.replaceChildren();
+  if (selected === null) return;
+  const p = data.points[selected], title = document.createElement("p"), when = document.createElement("div"), list = document.createElement("ul");
+  title.textContent = p.text; title.style.fontWeight = "600";
+  when.className = "dist"; when.textContent = new Date(p.created_at).toLocaleString() + " · closest notes:";
+  for (const n of [...adjacent[selected]].sort((a, b) => b.similarity - a.similarity)) {
+    const li = document.createElement("li"), d = document.createElement("div");
+    li.className = "link"; li.textContent = data.points[n.to].text;
+    d.className = "dist"; d.textContent = "similarity " + n.similarity.toFixed(3);
+    li.append(d); li.addEventListener("click", () => { selected = n.to; draw() }); list.append(li);
+  }
+  box.append(title, when, list);
+}
+
+// Pan by dragging the background, zoom with the wheel.
+let drag = null, moved = false;
+const svg = $("svg");
+svg.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y }; moved = false });
+addEventListener("pointermove", e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!moved && Math.hypot(dx, dy) < 4) return;
+  moved = true; svg.classList.add("dragging");
+  cam.x = drag.cx + dx; cam.y = drag.cy + dy; draw();
+});
+addEventListener("pointerup", () => { drag = null; svg.classList.remove("dragging"); setTimeout(() => moved = false) });
+svg.addEventListener("click", () => { if (!moved && selected !== null) { selected = null; draw() } });
+svg.addEventListener("dblclick", () => { cam = { k: 1, x: 0, y: 0 }; draw() });
+svg.addEventListener("wheel", e => {
+  e.preventDefault();
+  const r = svg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  const k = Math.min(20, Math.max(0.3, cam.k * Math.exp(-e.deltaY * 0.002))), f = k / cam.k;
+  cam = { k, x: px - (px - cam.x) * f, y: py - (py - cam.y) * f }; draw();
+}, { passive: false });
+
+async function get(url) {
+  const res = await fetch(url), body = await res.json();
+  if (!res.ok) throw new Error(body.error);
+  return body;
+}
+const fail = e => $("status").textContent = "Error: " + e.message;
+
+async function load() {
+  try { setData(await get("/api/map")); query = null; hits = new Map(); $("hits").replaceChildren(); draw() } catch (e) { fail(e) }
+}
+
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const text = $("q").value.trim();
+  if (!text) return load();
+  try {
+    const r = await get("/api/recall?q=" + encodeURIComponent(text));
+    setData(r.map); query = r.query;
+    hits = new Map(r.matches.map(m => [m.id, m.cosine_distance]));
+    $("hits").replaceChildren(...r.matches.map(m => {
+      const li = document.createElement("li"), d = document.createElement("div");
+      li.textContent = m.text; d.className = "dist"; d.textContent = "distance " + m.cosine_distance.toFixed(3);
+      li.append(d); return li;
+    }));
+    draw();
+  } catch (e) { fail(e) }
+});
+for (const v of ["map", "time"]) $(v).addEventListener("click", () => {
+  view = v; cam = { k: 1, x: 0, y: 0 }; $("map").setAttribute("aria-pressed", v === "map"); $("time").setAttribute("aria-pressed", v === "time"); draw();
+});
+addEventListener("resize", draw);
+load();
+</script>
+</body>
+</html>

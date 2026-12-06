@@ -1,4 +1,5 @@
 mod check;
+mod serve;
 
 use std::{
     io::{self, Write},
@@ -36,6 +37,12 @@ enum Command {
         rerank: bool,
         query: String,
     },
+    /// Serve a local web page that draws the notes.
+    Visualise {
+        /// Port on 127.0.0.1. Use 0 to let the system choose.
+        #[arg(long, default_value_t = 8765)]
+        port: u16,
+    },
     #[command(hide = true)]
     ModelCheck,
     #[command(hide = true)]
@@ -59,6 +66,7 @@ pub async fn run() -> Result<()> {
             matches.truncate(DISPLAY_LIMIT);
             print_json(&matches)?;
         }
+        Command::Visualise { port } => serve::run(Memory::new(Bge::load()?, store), port).await?,
         Command::ModelCheck => print_json(&check::run(Bge::load()?, HsRerank::load)?)?,
         Command::Candidates { rerank, query } => {
             let memory = Memory::new(Bge::load()?, store);

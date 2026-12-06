@@ -2,8 +2,13 @@ name: POC release
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -17,12 +22,19 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/cache@v4
+        with:
+          path: .assets
+          key: assets-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/models.tsv', 'scripts/setup.py') }}
+      - uses: Swatinem/rust-cache@v2
       - name: Fetch pinned build inputs
         run: |
           python3 scripts/setup.py
           cargo fetch --locked
+      - name: Run unit tests
+        run: cargo test --release --locked --offline
       - name: Build native release
-        run: cargo build --release --locked --offline --jobs 2
+        run: cargo build --release --locked --offline
       - name: Verify the standalone binary offline
         shell: bash
         run: |

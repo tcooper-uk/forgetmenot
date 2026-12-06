@@ -34,6 +34,14 @@ target/release/forgetmenot --db ./memories recall --rerank \
 
 Copy `target/release/forgetmenot` to a compatible machine of the same OS and architecture. The executable needs a writable location for the database.
 
+## Visualise notes
+
+```sh
+target/release/forgetmenot --db ./memories visualise
+```
+
+The command prints a local address, `http://127.0.0.1:8765` by default. Open it in a browser. The page shows each note as a dot. The map view places similar notes close together. The time line view orders notes by creation time. Point at a dot to read the note. Type a query to mark the matching notes and see their distance. The server only accepts requests for `127.0.0.1` and `localhost`. Use `--port` to change the port.
+
 ## Verify the release
 
 ```sh
@@ -66,6 +74,6 @@ The `memory` module defines the `Embedder`, `Reranker`, and `NoteStore` traits a
 | `src/models/bge.rs` | `Embedder` for BGE small English v1.5, on Candle. |
 | `src/models/hs_rerank.rs` | `Reranker` for hs-rerank-1, on ONNX Runtime. |
 | `src/storage/lance.rs` | `NoteStore` for embedded LanceDB. |
-| `src/cli/` | Commands, JSON output, and the hidden `model-check` command. |
+| `src/cli/` | Commands, JSON output, the `visualise` web page, and the hidden `model-check` command. |
 
 To change a model or the database, add a type that implements the trait. Then change the type that `src/cli/mod.rs` creates. A store keeps the model name and revision with each note. Recall only compares notes from the model that embedded the query.

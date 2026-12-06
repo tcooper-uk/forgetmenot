@@ -14,7 +14,7 @@ use lancedb::{
     query::{ExecutableQuery, QueryBase, Select},
 };
 
-use crate::memory::{Embedding, Match, NewNote, NoteStore};
+use crate::memory::{Embedding, Match, ModelId, NewNote, NoteStore, StoredNote};
 
 const TABLE: &str = "notes";
 const VECTOR: &str = "vector";
@@ -77,18 +77,13 @@ impl NoteStore for LanceStore {
             return Ok(Vec::new());
         };
         // Only compare vectors from the model that embedded the query.
-        let model_filter = format!(
-            "embedding_model = '{}' AND embedding_revision = '{}'",
-            sql_escape(&query.model.name),
-            sql_escape(&query.model.revision),
-        );
         let mut batches = table
             .query()
             .nearest_to(query.vector.as_slice())?
             .column(VECTOR)
             .distance_type(DistanceType::Cosine)
             .bypass_vector_index()
-            .only_if(model_filter)
+            .only_if(model_filter(&query.model))
             .select(Select::columns(&["id", "text", "created_at"]))
             .limit(limit)
             .execute()
@@ -122,6 +117,62 @@ impl NoteStore for LanceStore {
         });
         Ok(matches)
     }
+
+    async fn all(&self, model: &ModelId) -> Result<Vec<StoredNote>> {
+        let Some(table) = self.open_notes().await? else {
+            return Ok(Vec::new());
+        };
+        let mut batches = table
+            .query()
+            .only_if(model_filter(model))
+            .select(Select::columns(&["id", "text", "created_at", VECTOR]))
+            .execute()
+            .await
+            .context("read notes")?;
+
+        let mut notes = Vec::new();
+        while let Some(batch) = batches.try_next().await? {
+            let ids = column::<StringArray>(&batch, "id")?;
+            let texts = column::<StringArray>(&batch, "text")?;
+            let timestamps = column::<TimestampMicrosecondArray>(&batch, "created_at")?;
+            let vectors = column::<FixedSizeListArray>(&batch, VECTOR)?;
+            let width = usize::try_from(vectors.value_length())?;
+            let coordinates = vectors
+                .values()
+                .as_any()
+                .downcast_ref::<Float32Array>()
+                .context("unexpected data type in vector values")?;
+            ensure!(
+                coordinates.null_count() == 0 && coordinates.len() == batch.num_rows() * width,
+                "unexpected vector values"
+            );
+            for index in 0..batch.num_rows() {
+                notes.push(StoredNote {
+                    id: ids.value(index).to_owned(),
+                    text: texts.value(index).to_owned(),
+                    created_at: DateTime::from_timestamp_micros(timestamps.value(index))
+                        .context("invalid note creation time")?,
+                    vector: coordinates.values()[index * width..(index + 1) * width].to_vec(),
+                });
+            }
+        }
+
+        notes.sort_by(|left, right| {
+            left.created_at
+                .cmp(&right.created_at)
+                .then_with(|| left.id.cmp(&right.id))
+        });
+        Ok(notes)
+    }
+}
+
+/// Selects the notes that the model embedded.
+fn model_filter(model: &ModelId) -> String {
+    format!(
+        "embedding_model = '{}' AND embedding_revision = '{}'",
+        sql_escape(&model.name),
+        sql_escape(&model.revision),
+    )
 }
 
 /// Builds a one-row batch. The vector width comes from the embedding.

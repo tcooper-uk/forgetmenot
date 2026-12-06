@@ -1,9 +1,11 @@
 //! The memory service and the types and traits that it uses.
 
+mod projection;
 mod service;
 mod traits;
 mod types;
 
+pub use projection::Projection;
 pub use service::{Memory, rerank};
 pub use traits::{Embedder, NoteStore, Reranker};
-pub use types::{Embedding, Match, ModelId, NewNote, l2_norm};
+pub use types::{Embedding, Match, ModelId, NewNote, StoredNote, l2_norm};

@@ -41,6 +41,14 @@ pub struct NewNote {
     pub embedding: Embedding,
 }
 
+/// A saved note with its embedding.
+pub struct StoredNote {
+    pub id: String,
+    pub text: String,
+    pub created_at: DateTime<Utc>,
+    pub vector: Vec<f32>,
+}
+
 /// A note that a search returned.
 #[derive(Serialize)]
 pub struct Match {

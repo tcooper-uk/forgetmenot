@@ -3,10 +3,11 @@
 
 use anyhow::Result;
 
-use super::{Embedding, Match, NewNote};
+use super::{Embedding, Match, ModelId, NewNote, StoredNote};
 
 /// Turns text into vectors that are comparable by cosine distance.
 pub trait Embedder {
+    fn model(&self) -> &ModelId;
     fn embed_note(&self, text: &str) -> Result<Embedding>;
     fn embed_query(&self, text: &str) -> Result<Embedding>;
 }
@@ -22,4 +23,7 @@ pub trait NoteStore {
     /// Returns up to `limit` notes nearest to the query, closest first.
     /// The result only includes notes that the query's model embedded.
     async fn nearest(&self, query: &Embedding, limit: usize) -> Result<Vec<Match>>;
+
+    /// Returns every note that the model embedded, oldest first.
+    async fn all(&self, model: &ModelId) -> Result<Vec<StoredNote>>;
 }
