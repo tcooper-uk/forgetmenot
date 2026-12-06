@@ -13,6 +13,7 @@ cargo fmt                                                  # format
 cargo clippy --release --locked --offline --jobs 2         # lint
 cargo test --locked --offline --jobs 2                     # unit and integration tests (--release is faster)
 scripts/verify-offline.sh                                  # end-to-end check with networking blocked
+scripts/release.sh <version>                               # build and upload this machine's release archive
 ```
 
 The build fails if `.assets/` is empty. Run `scripts/setup.py` first. The unit tests cover the map projection, the note links, and the web server helpers. They use fake stores and need no models. The integration tests in `tests/cli.rs` run the built executable with the real models. They cover `remember`, `recall`, persistence, the fixtures, and the `visualise` server. Add `--release` to reuse the release build. `scripts/verify-offline.sh` checks the standalone executable with the network blocked and reports speed and memory. Run it after any change to the build or to the models.
@@ -39,5 +40,5 @@ The `memory` module defines the traits and the `Memory` service. It depends on n
 - Put new code in the module that matches its job. Add a file in `models/` or `storage/` for a new implementation.
 - Keep the JSON output of `recall` and the error messages stable. The scripts in `scripts/` read them.
 - Do not edit `.assets/`. Change `scripts/models.tsv` and run `scripts/setup.py` to change a pinned model.
-- Do not commit `.assets/` or `target/`.
+- Do not commit `.assets/`, `target/`, or `dist/`.
 - Do not add a runtime download. The release executable must work offline on first launch.
