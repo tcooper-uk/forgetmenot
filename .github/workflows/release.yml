@@ -33,38 +33,15 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       VERSION: ${{ inputs.version }}
-      TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@v6
-      - name: Check the version
-        shell: bash
-        run: |
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "Invalid version: $VERSION" >&2; exit 1; }
-          grep -qx "version = \"$VERSION\"" Cargo.toml || { echo "Cargo.toml version is not $VERSION" >&2; exit 1; }
       - uses: actions/cache@v4
         with:
           path: .assets
           key: assets-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/models.tsv', 'scripts/setup.py') }}
       - uses: Swatinem/rust-cache@v2
-      - name: Fetch pinned build inputs
-        run: |
-          python3 scripts/setup.py
-          cargo fetch --locked
-      - name: Run unit tests
-        run: cargo test --release --locked --offline
-      - name: Build release executable
-        run: cargo build --release --locked --offline
-      - name: Verify the executable offline
-        run: scripts/verify-offline.sh
-      - name: Package
-        shell: bash
-        run: |
-          name="fmn-v${VERSION}-${TARGET}"
-          mkdir -p "dist/$name"
-          cp target/release/fmn README.md LICENSE-MIT LICENSE-APACHE "dist/$name/"
-          tar -C dist -czf "dist/$name.tar.gz" "$name"
-          (cd dist && shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256")
-          rm -r "dist/$name"
+      - name: Build, test, verify, and package
+        run: scripts/release.sh "$VERSION" --dist-only
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.target }}

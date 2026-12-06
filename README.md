@@ -102,6 +102,24 @@ python3 scripts/benchmark-reranking.py > /tmp/forgetmenot-reranking.json
 
 The [CI workflow](.github/workflows/ci.yml) checks formatting, runs clippy, and runs `cargo test` on Linux for each pull request. Pushes to `main` also build the release executable and run the offline check on Linux x86-64 and macOS arm64.
 
+## Releasing
+
+Releases are built on your own machines: an Apple Silicon Mac builds `aarch64-apple-darwin` and a Linux x86-64 machine builds `x86_64-unknown-linux-gnu`. Each machine needs the build tools above, the [GitHub CLI](https://cli.github.com/) logged in with `gh auth login`, and on Linux, Docker for the offline check.
+
+1. Set `version` in `Cargo.toml`, commit, and push to `main`.
+2. On the first machine, check out `main` and run:
+
+   ```sh
+   scripts/release.sh 0.1.0
+   ```
+
+   It tests, builds, verifies the executable offline, packages it into `dist/`, and uploads it to a draft `v0.1.0` release pinned to the current commit.
+3. On the other machine, check out the same commit and run the same command. The script refuses to run on a different commit. Once both archives are attached, it publishes the release and creates the tag.
+
+Add `--prerelease` on the first run to mark a pre-release. Add `--dist-only` to build the archive without touching GitHub. A failed run can be repeated; it replaces this machine's archive on the draft. Cargo reads `CARGO_BUILD_JOBS`, so set `CARGO_BUILD_JOBS=2` on a laptop to keep memory use down.
+
+The [release workflow](.github/workflows/release.yml) runs the same script on GitHub Actions when minutes are available.
+
 ## How it works
 
 ```
