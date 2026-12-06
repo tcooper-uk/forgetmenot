@@ -6,6 +6,7 @@
   <a href="https://github.com/tcooper-uk/forgetmenot/actions/workflows/ci.yml"><img src="https://github.com/tcooper-uk/forgetmenot/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/rust-1.100-orange?logo=rust" alt="Rust 1.100">
   <img src="https://img.shields.io/badge/platforms-macOS%20arm64%20%7C%20Linux%20x86--64-blue" alt="Platforms: macOS arm64, Linux x86-64">
+  <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-green" alt="License: MIT OR Apache-2.0"></a>
 </p>
 
 Forgetmenot is a command-line tool that saves short notes and finds them again by meaning, not by keyword. Ask for "a quiet coffee" and it finds the note that says "the user doesn't like busy cafés".
@@ -130,3 +131,16 @@ Each note is stored with the name and revision of the model that embedded it. Re
 ## Acknowledgements
 
 The model choices follow [Hindsight](https://github.com/hindsightai/hindsight). Forgetmenot is built on [Candle](https://github.com/huggingface/candle), [Tokenizers](https://github.com/huggingface/tokenizers), [ort](https://github.com/pykeio/ort), and [LanceDB](https://github.com/lancedb/lancedb).
+
+## License
+
+Licensed under either of
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
+
+at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
+
+The embedded models keep their own licences. See the [BGE](https://huggingface.co/BAAI/bge-small-en-v1.5) and [hs-rerank-1](https://huggingface.co/hindsight-ai/hs-rerank-1) model cards.

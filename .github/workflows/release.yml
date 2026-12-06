@@ -61,7 +61,7 @@ jobs:
         run: |
           name="fmn-v${VERSION}-${TARGET}"
           mkdir -p "dist/$name"
-          cp target/release/fmn README.md "dist/$name/"
+          cp target/release/fmn README.md LICENSE-MIT LICENSE-APACHE "dist/$name/"
           tar -C dist -czf "dist/$name.tar.gz" "$name"
           (cd dist && shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256")
           rm -r "dist/$name"
