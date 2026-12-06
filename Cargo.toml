@@ -5,6 +5,10 @@ edition = "2024"
 rust-version = "1.100"
 description = "Remember notes and recall them by meaning, offline"
 
+[[bin]]
+name = "fmn"
+path = "src/main.rs"
+
 [dependencies]
 anyhow = "1"
 arrow-array = "59.2"

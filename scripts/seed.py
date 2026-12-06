@@ -25,7 +25,7 @@ def main():
     parser.add_argument(
         "--binary",
         type=Path,
-        default=SCRIPTS.parent / "target/release/forgetmenot",
+        default=SCRIPTS.parent / "target/release/fmn",
         help="release executable",
     )
     parser.add_argument("--append", action="store_true", help="add notes to a database that has data")

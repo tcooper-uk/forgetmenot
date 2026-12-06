@@ -20,11 +20,11 @@ Setup downloads and verifies the pinned models, static ONNX Runtime archive, and
 ## Remember and recall
 
 ```sh
-target/release/forgetmenot --db ./memories remember \
+target/release/fmn --db ./memories remember \
   "The user doesn't like busy cafes, we should only recommend quite ones"
-target/release/forgetmenot --db ./memories recall \
+target/release/fmn --db ./memories recall \
   "Where should we go for a quiet coffee?"
-target/release/forgetmenot --db ./memories recall --rerank \
+target/release/fmn --db ./memories recall --rerank \
   "Where should we go for a quiet coffee?"
 ```
 
@@ -32,12 +32,12 @@ target/release/forgetmenot --db ./memories recall --rerank \
 
 `recall` returns up to five matches as JSON. Lower cosine distance means a closer match. `--rerank` orders the same pool of up to 20 candidates by descending relevance logit and adds `rerank_score` to each match. The database path defaults to `./memories`.
 
-Copy `target/release/forgetmenot` to a compatible machine of the same OS and architecture. The executable needs a writable location for the database.
+Copy `target/release/fmn` to a compatible machine of the same OS and architecture. The executable needs a writable location for the database.
 
 ## Visualise notes
 
 ```sh
-target/release/forgetmenot --db ./memories visualise
+target/release/fmn --db ./memories visualise
 ```
 
 The command prints a local address, `http://127.0.0.1:8765` by default. Open it in a browser. The page shows each note as a dot. The map view places similar notes close together. The time line view orders notes by creation time. Point at a dot to read the note. Type a query to mark the matching notes and see their distance. The server only accepts requests for `127.0.0.1` and `localhost`. Use `--port` to change the port.
@@ -45,15 +45,15 @@ The command prints a local address, `http://127.0.0.1:8765` by default. Open it 
 ## Test and verify the release
 
 ```sh
-cargo test --release --locked --offline --jobs 2
+cargo test --locked --offline --jobs 2
 scripts/verify-offline.sh
 ```
 
-The tests include integration tests in `tests/cli.rs`. They run the executable with the real models. They check persistence between separate CLI processes, the token boundary, the fixture rankings, and the `visualise` server. Always use `--release`, because the models are too slow in a debug build.
+The tests include integration tests in `tests/cli.rs`. They run the executable with the real models. They check persistence between separate CLI processes, the token boundary, the fixture rankings, and the `visualise` server. `cargo test` works. Add `--release` to reuse the release build. The integration tests then run about two times faster.
 
 `scripts/verify-offline.sh` copies the executable into a temporary workspace with a fresh home directory. It checks that the executable links only to system libraries and runs the model check. It prints rankings, latency, and peak RSS for the 24-note fixture. On Apple Silicon it blocks networking using macOS Sandbox. On Linux it uses a Docker container with networking disabled and no model cache or inference runtime. Docker may pull the test image before starting the offline check.
 
-The GitHub Actions workflow runs these commands on native Linux x86-64 and macOS arm64 runners. [POC release workflow](.github/workflows/poc.yml)
+The CI workflow checks formatting, runs clippy, and runs `cargo test` on Linux for each pull request. Pushes to `main` and manual runs also build the release executable and run the offline check on Linux x86-64 and macOS arm64. [CI workflow](.github/workflows/ci.yml)
 
 The Linux and Apple Silicon runs recorded retrieval ranks, startup time, latency, and peak memory. [POC results](docs/poc-results.md)
 

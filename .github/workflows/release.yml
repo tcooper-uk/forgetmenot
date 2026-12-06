@@ -59,9 +59,9 @@ jobs:
       - name: Package
         shell: bash
         run: |
-          name="forgetmenot-v${VERSION}-${TARGET}"
+          name="fmn-v${VERSION}-${TARGET}"
           mkdir -p "dist/$name"
-          cp target/release/forgetmenot README.md "dist/$name/"
+          cp target/release/fmn README.md "dist/$name/"
           tar -C dist -czf "dist/$name.tar.gz" "$name"
           (cd dist && shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256")
           rm -r "dist/$name"

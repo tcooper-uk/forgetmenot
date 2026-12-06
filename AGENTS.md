@@ -11,11 +11,11 @@ python3 scripts/setup.py                                   # download and verify
 cargo build --release --locked --offline --jobs 2          # build
 cargo fmt                                                  # format
 cargo clippy --release --locked --offline --jobs 2         # lint
-cargo test --release --locked --offline --jobs 2           # unit and integration tests
+cargo test --locked --offline --jobs 2                     # unit and integration tests (--release is faster)
 scripts/verify-offline.sh                                  # end-to-end check with networking blocked
 ```
 
-The build fails if `.assets/` is empty. Run `scripts/setup.py` first. The unit tests cover the map projection, the note links, and the web server helpers. They use fake stores and need no models. The integration tests in `tests/cli.rs` run the built executable with the real models. They cover `remember`, `recall`, persistence, the fixtures, and the `visualise` server. They need a release build, so always use `--release`. `scripts/verify-offline.sh` checks the standalone executable with the network blocked and reports speed and memory. Run it after any change to the build or to the models.
+The build fails if `.assets/` is empty. Run `scripts/setup.py` first. The unit tests cover the map projection, the note links, and the web server helpers. They use fake stores and need no models. The integration tests in `tests/cli.rs` run the built executable with the real models. They cover `remember`, `recall`, persistence, the fixtures, and the `visualise` server. Add `--release` to reuse the release build. `scripts/verify-offline.sh` checks the standalone executable with the network blocked and reports speed and memory. Run it after any change to the build or to the models.
 
 ## Architecture
 

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 root="$(cd -- "$(dirname -- "$0")/.." && pwd)"
-binary="${1:-$root/target/release/forgetmenot}"
+binary="${1:-$root/target/release/fmn}"
 binary="$(cd -- "$(dirname -- "$binary")" && pwd)/$(basename -- "$binary")"
 test -x "$binary"
 
@@ -22,10 +22,10 @@ case "$(uname -s):$(uname -m)" in
         ;;
     Linux:x86_64)
         docker run --rm --network none \
-            --mount "type=bind,src=$binary,dst=/input/forgetmenot,readonly" \
+            --mount "type=bind,src=$binary,dst=/input/fmn,readonly" \
             --mount "type=bind,src=$root/scripts,dst=/checks,readonly" \
             python:3.13-slim-trixie sh -ec \
-            'ldd /input/forgetmenot >&2; exec python3 /checks/verify.py /input/forgetmenot'
+            'ldd /input/fmn >&2; exec python3 /checks/verify.py /input/fmn'
         ;;
     *)
         echo 'Offline verification supports native Linux x86-64 and macOS arm64.' >&2

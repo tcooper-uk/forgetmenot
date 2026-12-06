@@ -24,7 +24,7 @@ def require(condition, message):
 
 class Release:
     def __init__(self, binary, work):
-        self.binary = work / "forgetmenot"
+        self.binary = work / "fmn"
         shutil.copy2(binary, self.binary)
         self.work = work
         home = work / "empty-home"

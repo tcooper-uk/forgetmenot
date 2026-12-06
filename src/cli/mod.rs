@@ -17,7 +17,7 @@ use clap::{Parser, Subcommand};
 const DISPLAY_LIMIT: usize = 5;
 
 #[derive(Parser)]
-#[command(version, about)]
+#[command(name = "fmn", version, about)]
 struct Cli {
     /// Local directory for the embedded LanceDB store.
     #[arg(long, global = true, default_value = "./memories")]

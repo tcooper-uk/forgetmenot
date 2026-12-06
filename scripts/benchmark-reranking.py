@@ -141,7 +141,7 @@ def measure_latency(release, db, rows, key_by_id, repeats, seed):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("binary", type=Path, nargs="?", default=ROOT / "target/release/forgetmenot")
+    parser.add_argument("binary", type=Path, nargs="?", default=ROOT / "target/release/fmn")
     parser.add_argument("--fixture", type=Path, default=Path(__file__).with_name("reranking-fixture.json"))
     parser.add_argument("--repeats", type=int, default=2, help="timed runs per query and mode (default: 2)")
     parser.add_argument("--seed", type=int, default=42, help="seed for timing order (default: 42)")

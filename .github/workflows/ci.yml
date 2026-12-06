@@ -1,9 +1,9 @@
-name: POC release
+name: CI
 
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 concurrency:
@@ -14,12 +14,41 @@ permissions:
   contents: read
 
 jobs:
+  # Fast feedback on pull requests. It builds in the dev profile and does not
+  # build the release executable.
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/cache@v4
+        with:
+          path: .assets
+          key: assets-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/models.tsv', 'scripts/setup.py') }}
+      - uses: Swatinem/rust-cache@v2
+      - name: Install the lint tools
+        run: rustup component add clippy rustfmt
+      - name: Check formatting
+        run: cargo fmt --check
+      - name: Fetch pinned build inputs
+        run: |
+          python3 scripts/setup.py
+          cargo fetch --locked
+      - name: Lint
+        run: cargo clippy --all-targets --locked --offline -- -D warnings
+      - name: Test
+        run: cargo test --locked --offline
+
+  # The slow check of the standalone release executable. It does not run on
+  # pull requests. Start it by hand with "Run workflow" when you need it.
   offline-checks:
+    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, macos-15]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
       - uses: actions/cache@v4
@@ -31,8 +60,6 @@ jobs:
         run: |
           python3 scripts/setup.py
           cargo fetch --locked
-      - name: Run unit tests
-        run: cargo test --release --locked --offline
       - name: Build native release
         run: cargo build --release --locked --offline
       - name: Verify the standalone binary offline

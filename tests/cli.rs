@@ -1,6 +1,5 @@
-//! Runs the release executable the way a user does. It needs a release build
-//! because the models are too slow in a debug build:
-//! `cargo test --release --locked --offline`.
+//! Runs the built executable the way a user does, with the real models.
+//! Both `cargo test` and `cargo test --release` work. The release run is faster.
 
 use std::{
     collections::{BTreeMap, HashSet},
@@ -37,10 +36,7 @@ impl Workspace {
     }
 
     fn command(&self, args: &[&str]) -> Command {
-        if cfg!(debug_assertions) {
-            panic!("run the integration tests with --release");
-        }
-        let mut command = Command::new(env!("CARGO_BIN_EXE_forgetmenot"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_fmn"));
         command
             .args(args)
             .current_dir(&self.0)
