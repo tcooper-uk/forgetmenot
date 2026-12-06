@@ -57,6 +57,25 @@ Notes are stored in `./memories` by default. Use `--db <path>` to choose another
 | `fmn recall <query>` | Print up to five matching notes as JSON. |
 | `fmn recall --rerank <query>` | Rerank the nearest 20 candidates before printing. |
 | `fmn visualise [--port 8765]` | Serve a map of the notes at `http://127.0.0.1:8765`. |
+| `fmn mcp [--port 8766]` | Serve the notes to coding agents over MCP at `http://127.0.0.1:8766/mcp`. |
+| `fmn mcp --stdio` | Serve MCP on standard input and output, for agents that start the program. |
+
+### MCP
+
+`fmn mcp` is a Model Context Protocol server. It uses the Streamable HTTP transport: each `POST` to `/mcp` carries one JSON-RPC message and gets a JSON reply. It gives agents three tools: `remember`, `recall`, and `forget`. They work like the commands of the same names. Start the server, then add it to your agent. Use `--db` with an absolute path, because the default `./memories` depends on the directory where you start the server. For Claude Code, run:
+
+```sh
+fmn --db /path/to/memories mcp
+claude mcp add --transport http forgetmenot http://127.0.0.1:8766/mcp
+```
+
+To let the agent start the program instead, use stdio. The agent owns the process, and each agent gets its own models:
+
+```sh
+claude mcp add forgetmenot -- /path/to/fmn --db /path/to/memories mcp --stdio
+```
+
+The HTTP server listens on `127.0.0.1` only. It refuses requests that carry an `Origin` header or a `Host` header for another name. It handles one request at a time and loads the models on first use.
 
 Notes keep their exact text, including spaces and newlines. A note must contain at least one non-whitespace character and fit within 512 BGE tokens. Queries have the same limit, which includes the BGE retrieval instruction.
 

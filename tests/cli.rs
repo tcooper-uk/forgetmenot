@@ -323,8 +323,12 @@ struct Server {
 
 impl Server {
     fn start(work: &Workspace, db: &Path) -> Self {
+        Self::start_command(work, db, "visualise")
+    }
+
+    fn start_command(work: &Workspace, db: &Path, command: &str) -> Self {
         let mut child = work
-            .command(&["--db", db.to_str().unwrap(), "visualise", "--port", "0"])
+            .command(&["--db", db.to_str().unwrap(), command, "--port", "0"])
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
@@ -337,6 +341,7 @@ impl Server {
             .trim()
             .rsplit(':')
             .next()
+            .and_then(|tail| tail.split('/').next())
             .unwrap()
             .parse()
             .expect("the server prints its address");
@@ -345,11 +350,24 @@ impl Server {
 
     /// Sends a request and returns the status code and the body.
     fn request(&self, method: &str, target: &str, host: Option<&str>) -> (u16, String) {
+        self.send(
+            method,
+            target,
+            &format!(
+                "Host: {}",
+                host.map_or(format!("127.0.0.1:{}", self.port), str::to_owned)
+            ),
+            "",
+        )
+    }
+
+    /// Sends a request with raw extra header lines and a body.
+    fn send(&self, method: &str, target: &str, headers: &str, body: &str) -> (u16, String) {
         let mut stream = TcpStream::connect(("127.0.0.1", self.port)).unwrap();
-        let host = host.map_or(format!("127.0.0.1:{}", self.port), str::to_owned);
         write!(
             stream,
-            "{method} {target} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n"
+            "{method} {target} HTTP/1.1\r\n{headers}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
         )
         .unwrap();
         let mut response = String::new();
@@ -417,6 +435,106 @@ fn visualise_serves_the_page_and_the_map() {
     assert_eq!(recall["matches"][0]["id"], cafe.as_str());
     assert_eq!(recall["query"].as_array().unwrap().len(), 2);
     assert_eq!(recall["map"]["points"].as_array().unwrap().len(), 3);
+}
+
+#[test]
+fn mcp_saves_finds_and_forgets_notes() {
+    let work = Workspace::new();
+    let db = work.db("mcp");
+    let server = Server::start_command(&work, &db, "mcp");
+    let host = format!("Host: 127.0.0.1:{}", server.port);
+    let post = |request: Value| -> (u16, Value) {
+        let (status, body) = server.send("POST", "/mcp", &host, &request.to_string());
+        (status, serde_json::from_str(&body).unwrap_or(Value::Null))
+    };
+    let call = |id: u32, name: &str, arguments: Value| {
+        post(
+            serde_json::json!({"jsonrpc": "2.0", "id": id, "method": "tools/call",
+            "params": {"name": name, "arguments": arguments}}),
+        )
+        .1["result"]
+            .clone()
+    };
+
+    let (status, reply) = post(serde_json::json!({"jsonrpc": "2.0", "id": 1,
+        "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}));
+    assert_eq!(
+        (status, &reply["result"]["serverInfo"]["name"]),
+        (200, &"fmn".into())
+    );
+    let (status, _) =
+        post(serde_json::json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
+    assert_eq!(status, 202);
+    let (_, reply) = post(serde_json::json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}));
+    assert_eq!(reply["result"]["tools"].as_array().unwrap().len(), 3);
+
+    let result = call(
+        3,
+        "remember",
+        serde_json::json!({"note": "The quiet cafe on Mill Street has good coffee.", "source": "s1"}),
+    );
+    assert_eq!(result["isError"], Value::Null, "{result}");
+    let id = result["content"][0]["text"].as_str().unwrap().to_owned();
+
+    let result = call(4, "recall", serde_json::json!({"query": QUERY}));
+    let rows: Vec<Value> =
+        serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(ids(&rows), [id.as_str()]);
+    assert_eq!(rows[0]["source"], "s1");
+
+    let result = call(5, "remember", serde_json::json!({"note": "  "}));
+    assert_eq!(result["isError"], true);
+
+    let result = call(6, "forget", serde_json::json!({"source": "s1"}));
+    assert_eq!(result["content"][0]["text"], "1");
+
+    let (_, reply) = post(serde_json::json!({"jsonrpc": "2.0", "id": 7, "method": "nope"}));
+    assert_eq!(reply["error"]["code"], -32601);
+
+    let (status, _) = server.send("GET", "/mcp", &host, "");
+    assert_eq!(status, 405);
+    let (status, _) = server.send("POST", "/other", &host, "{}");
+    assert_eq!(status, 404);
+    let (status, _) = server.send("POST", "/mcp", "Host: evil.example", "{}");
+    assert_eq!(status, 403);
+    let origin = format!("{host}\r\nOrigin: http://evil.example");
+    let (status, _) = server.send("POST", "/mcp", &origin, "{}");
+    assert_eq!(status, 403);
+}
+
+#[test]
+fn mcp_stdio_answers_one_line_per_request() {
+    let work = Workspace::new();
+    let db = work.db("mcp-stdio");
+    let mut child = work
+        .command(&["--db", db.to_str().unwrap(), "mcp", "--stdio"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+    let mut ask = |request: Value| -> Value {
+        writeln!(stdin, "{request}").unwrap();
+        let mut line = String::new();
+        stdout.read_line(&mut line).unwrap();
+        serde_json::from_str(&line).unwrap()
+    };
+
+    let reply = ask(
+        serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+        "params": {"protocolVersion": "2025-06-18"}}),
+    );
+    assert_eq!(reply["result"]["serverInfo"]["name"], "fmn");
+    let reply = ask(
+        serde_json::json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+        "params": {"name": "forget", "arguments": {"source": "none"}}}),
+    );
+    assert_eq!(reply["result"]["content"][0]["text"], "0");
+
+    drop(ask);
+    drop(stdin);
+    assert!(child.wait().unwrap().success());
 }
 
 #[test]

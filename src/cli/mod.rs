@@ -1,4 +1,5 @@
 mod check;
+mod mcp;
 mod serve;
 
 use std::{
@@ -53,6 +54,15 @@ enum Command {
         #[arg(long, default_value_t = 8765)]
         port: u16,
     },
+    /// Serve the notes to coding agents over MCP at http://127.0.0.1:<port>/mcp.
+    Mcp {
+        /// Port on 127.0.0.1. Use 0 to let the system choose.
+        #[arg(long, default_value_t = 8766, conflicts_with = "stdio")]
+        port: u16,
+        /// Talk MCP on standard input and output instead of HTTP.
+        #[arg(long)]
+        stdio: bool,
+    },
     #[command(hide = true)]
     ModelCheck,
     #[command(hide = true)]
@@ -65,6 +75,13 @@ enum Command {
 
 pub async fn run() -> Result<()> {
     let cli = Cli::parse();
+    if let Command::Mcp { port, stdio } = cli.command {
+        return if stdio {
+            mcp::stdio(cli.db).await
+        } else {
+            mcp::run(cli.db, port).await
+        };
+    }
     let store = LanceStore::new(cli.db);
     match cli.command {
         Command::Remember { source, note } => {
@@ -84,6 +101,7 @@ pub async fn run() -> Result<()> {
             print_json(&matches)?;
         }
         Command::Visualise { port } => serve::run(Memory::new(Bge::load()?, store), port).await?,
+        Command::Mcp { .. } => unreachable!("handled before the store opens"),
         Command::ModelCheck => print_json(&check::run(Bge::load()?, GteRerank::load)?)?,
         Command::Candidates { rerank, query } => {
             let memory = Memory::new(Bge::load()?, store);
