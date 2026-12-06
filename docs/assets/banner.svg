@@ -1,63 +1,50 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="t d">
   <title id="t">Forgetmenot</title>
-  <desc id="d">A forget-me-not flower beside the word Forgetmenot and the tagline: remember notes, recall them by meaning, offline.</desc>
+  <desc id="d">A small graph of connected nodes beside the word forgetmenot and the tagline: remember notes, recall them by meaning, offline.</desc>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0e1a33"/>
-      <stop offset="1" stop-color="#1b2f5c"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#6fa8ff" stop-opacity="0.35"/>
-      <stop offset="1" stop-color="#6fa8ff" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="petal" cx="0.5" cy="0.85" r="0.9">
-      <stop offset="0" stop-color="#d6e6ff"/>
-      <stop offset="0.35" stop-color="#7fb0ff"/>
-      <stop offset="1" stop-color="#3f7be8"/>
-    </radialGradient>
-    <g id="p">
-      <ellipse cx="0" cy="-46" rx="34" ry="40" fill="url(#petal)"/>
-    </g>
-    <g id="dot"><circle r="3" fill="#9fc2ff"/></g>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#ffffff" fill-opacity="0.07"/>
+    </pattern>
   </defs>
 
-  <rect width="1280" height="320" rx="24" fill="url(#bg)"/>
+  <rect width="1280" height="320" rx="24" fill="#0a0a0a"/>
+  <rect width="1280" height="320" rx="24" fill="url(#grid)"/>
 
-  <!-- faint scatter of "notes" in embedding space -->
-  <g opacity="0.45">
-    <use href="#dot" x="760" y="62"/><use href="#dot" x="812" y="48"/><use href="#dot" x="1180" y="70"/>
-    <use href="#dot" x="1090" y="260"/><use href="#dot" x="1212" y="232"/><use href="#dot" x="980" y="282"/>
-    <use href="#dot" x="1130" y="118"/><use href="#dot" x="1236" y="150"/><use href="#dot" x="1046" y="44"/>
-    <use href="#dot" x="900" y="276"/><use href="#dot" x="1160" y="290"/><use href="#dot" x="60" y="40"/>
-    <use href="#dot" x="40" y="280"/><use href="#dot" x="300" y="292"/><use href="#dot" x="270" y="30"/>
+  <!-- background constellation: notes in embedding space -->
+  <g stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5" fill="none">
+    <path d="M760 70 L826 52 L948 84 L1046 46 L1180 74"/>
+    <path d="M948 84 L1100 170"/>
+    <path d="M1150 126 L1236 160 L1214 236 L1124 266 L1100 170 L1150 126"/>
+    <path d="M1124 266 L1010 290"/>
   </g>
-  <g stroke="#9fc2ff" stroke-opacity="0.18" stroke-width="1.5" fill="none">
-    <path d="M1130 118 L1236 150 L1212 232 L1090 260"/>
-    <path d="M760 62 L812 48 L1046 44 L1180 70"/>
+  <g fill="#ffffff" fill-opacity="0.5">
+    <circle cx="760" cy="70" r="3"/><circle cx="826" cy="52" r="3"/><circle cx="948" cy="84" r="3.5"/>
+    <circle cx="1046" cy="46" r="3"/><circle cx="1180" cy="74" r="3"/><circle cx="1100" cy="170" r="4"/>
+    <circle cx="1150" cy="126" r="3"/><circle cx="1236" cy="160" r="3"/><circle cx="1214" cy="236" r="3"/>
+    <circle cx="1124" cy="266" r="3.5"/><circle cx="1010" cy="290" r="3"/>
+  </g>
+  <g fill="#ffffff" fill-opacity="0.25">
+    <circle cx="880" cy="200" r="2"/><circle cx="1180" cy="196" r="2"/><circle cx="700" cy="280" r="2"/>
+    <circle cx="1240" cy="40" r="2"/><circle cx="60" cy="44" r="2"/><circle cx="40" cy="282" r="2"/><circle cx="300" cy="290" r="2"/>
   </g>
 
-  <!-- flower -->
+  <!-- mark: five notes linked to one recalled memory -->
   <g transform="translate(176 160)">
-    <circle r="130" fill="url(#glow)"/>
-    <g>
-      <use href="#p" transform="rotate(0)"/>
-      <use href="#p" transform="rotate(72)"/>
-      <use href="#p" transform="rotate(144)"/>
-      <use href="#p" transform="rotate(216)"/>
-      <use href="#p" transform="rotate(288)"/>
+    <g stroke="#ffffff" stroke-width="3" stroke-linecap="round" fill="none">
+      <path d="M0 0 L0 -84 M0 0 L80 -26 M0 0 L49 68 M0 0 L-49 68 M0 0 L-80 -26" stroke-opacity="0.9"/>
+      <path d="M0 -84 L80 -26 L49 68 L-49 68 L-80 -26 Z" stroke-opacity="0.35" stroke-width="2"/>
     </g>
-    <g stroke="#ffffff" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round">
-      <path d="M0 -14 L0 -26" transform="rotate(0)"/>
-      <path d="M0 -14 L0 -26" transform="rotate(72)"/>
-      <path d="M0 -14 L0 -26" transform="rotate(144)"/>
-      <path d="M0 -14 L0 -26" transform="rotate(216)"/>
-      <path d="M0 -14 L0 -26" transform="rotate(288)"/>
+    <g fill="#0a0a0a" stroke="#ffffff" stroke-width="3">
+      <circle cx="0" cy="-84" r="12"/>
+      <circle cx="80" cy="-26" r="12"/>
+      <circle cx="49" cy="68" r="12"/>
+      <circle cx="-49" cy="68" r="12"/>
+      <circle cx="-80" cy="-26" r="12"/>
     </g>
-    <circle r="17" fill="#ffd34d"/>
-    <circle r="7" fill="#f2a516"/>
+    <circle r="22" fill="#ffffff"/>
   </g>
 
   <!-- wordmark -->
   <text x="352" y="172" fill="#ffffff" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="96" font-weight="700" letter-spacing="-2">forgetmenot</text>
-  <text x="356" y="226" fill="#b9cdf2" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" font-weight="400">Remember notes. Recall them by meaning. Offline.</text>
+  <text x="356" y="226" fill="#a3a3a3" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" font-weight="400">Remember notes. Recall them by meaning. Offline.</text>
 </svg>
