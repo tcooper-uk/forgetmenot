@@ -173,6 +173,10 @@ mod tests {
             unreachable!()
         }
 
+        async fn forget_id(&self, _: &str) -> Result<u64> {
+            unreachable!()
+        }
+
         async fn all(&self, _: &ModelId) -> Result<Vec<StoredNote>> {
             Ok(self
                 .0

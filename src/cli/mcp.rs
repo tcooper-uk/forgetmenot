@@ -237,8 +237,12 @@ impl Server {
     }
 
     async fn forget(&self, arguments: &Value) -> Result<String> {
-        let source = required(arguments, "source")?;
-        let removed = LanceStore::new(&self.db).forget(source).await?;
+        let store = LanceStore::new(&self.db);
+        let removed = match (optional(arguments, "source")?, optional(arguments, "id")?) {
+            (Some(source), None) => store.forget(source).await?,
+            (None, Some(id)) => store.forget_id(id).await?,
+            _ => anyhow::bail!("give exactly one of source or id"),
+        };
         Ok(removed.to_string())
     }
 }
@@ -302,13 +306,13 @@ fn tools() -> Value {
         },
         {
             "name": "forget",
-            "description": "Delete every note saved with a source. Returns how many notes it removed.",
+            "description": "Delete notes by source or by ID. Give exactly one of them. Returns how many notes it removed.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "source": {"type": "string", "description": "The source of the notes to delete."}
-                },
-                "required": ["source"]
+                    "source": {"type": "string", "description": "Delete every note saved with this source."},
+                    "id": {"type": "string", "description": "Delete the note with this ID."}
+                }
             }
         }
     ])

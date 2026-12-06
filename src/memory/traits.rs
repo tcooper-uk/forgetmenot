@@ -27,6 +27,9 @@ pub trait NoteStore {
     /// Deletes every note saved with this source and returns how many it removed.
     async fn forget(&self, source: &str) -> Result<u64>;
 
+    /// Deletes the note with this ID and returns how many it removed, 0 or 1.
+    async fn forget_id(&self, id: &str) -> Result<u64>;
+
     /// Returns every note that the model embedded, oldest first.
     async fn all(&self, model: &ModelId) -> Result<Vec<StoredNote>>;
 }

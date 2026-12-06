@@ -140,6 +140,17 @@ impl NoteStore for LanceStore {
         Ok(result.num_deleted_rows)
     }
 
+    async fn forget_id(&self, id: &str) -> Result<u64> {
+        let Some(table) = self.open_notes().await? else {
+            return Ok(0);
+        };
+        let result = table
+            .delete(&format!("id = '{}'", sql_escape(id)))
+            .await
+            .context("delete note by ID")?;
+        Ok(result.num_deleted_rows)
+    }
+
     async fn all(&self, model: &ModelId) -> Result<Vec<StoredNote>> {
         let Some(table) = self.open_notes().await? else {
             return Ok(Vec::new());

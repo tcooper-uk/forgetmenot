@@ -192,6 +192,30 @@ fn notes_keep_a_source_that_forget_removes() {
 }
 
 #[test]
+fn forget_removes_one_note_by_id() {
+    let work = Workspace::new();
+    let db = work.db("by-id");
+    let path = db.to_str().unwrap();
+    let query = "How long do we keep snapshots?";
+    let gone = work.remember(&db, "Snapshot retention is 30 days.");
+    let kept = work.remember(&db, "Snapshots are encrypted.");
+
+    for (id, removed) in [(gone.as_str(), "1"), (gone.as_str(), "0"), ("it's", "0")] {
+        assert_eq!(
+            work.ok(&["--db", path, "forget", "--id", id]).trim(),
+            removed
+        );
+    }
+    let rows = work.recall(&db, "recall", false, query);
+    assert_eq!(ids(&rows), [kept.as_str()]);
+
+    let both = work.fails(&["--db", path, "forget", "--id", "a", "--source", "b"]);
+    assert!(both.contains("cannot be used with"), "{both}");
+    let neither = work.fails(&["--db", path, "forget"]);
+    assert!(neither.contains("required"), "{neither}");
+}
+
+#[test]
 fn forget_does_not_create_a_database() {
     let work = Workspace::new();
     let db = work.db("missing");
@@ -486,6 +510,17 @@ fn mcp_saves_finds_and_forgets_notes() {
     assert_eq!(result["isError"], true);
 
     let result = call(6, "forget", serde_json::json!({"source": "s1"}));
+    assert_eq!(result["content"][0]["text"], "1");
+
+    let result = call(
+        8,
+        "remember",
+        serde_json::json!({"note": "The quiet cafe on Mill Street has good coffee."}),
+    );
+    let id = result["content"][0]["text"].as_str().unwrap().to_owned();
+    let result = call(9, "forget", serde_json::json!({"source": "s1", "id": id}));
+    assert_eq!(result["isError"], true);
+    let result = call(10, "forget", serde_json::json!({"id": id}));
     assert_eq!(result["content"][0]["text"], "1");
 
     let (_, reply) = post(serde_json::json!({"jsonrpc": "2.0", "id": 7, "method": "nope"}));

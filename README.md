@@ -54,6 +54,7 @@ Notes are stored in `./memories` by default. Use `--db <path>` to choose another
 | `fmn remember <note>` | Save a note and print its UUID. |
 | `fmn remember --source <id> <note>` | Save a note with the ID of the text it came from. `recall` returns the `source`. |
 | `fmn forget --source <id>` | Delete every note with that source and print how many it removed. |
+| `fmn forget --id <id>` | Delete the note with that ID and print how many it removed (0 or 1). |
 | `fmn recall <query>` | Print up to five matching notes as JSON. |
 | `fmn recall --rerank <query>` | Rerank the nearest 20 candidates before printing. |
 | `fmn visualise [--port 8765]` | Serve a map of the notes at `http://127.0.0.1:8765`. |

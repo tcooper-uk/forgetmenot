@@ -36,10 +36,14 @@ enum Command {
         source: Option<String>,
         note: String,
     },
-    /// Delete every note saved with a source and print how many it removed.
+    /// Delete notes by source or by ID and print how many it removed.
     Forget {
+        /// Delete every note saved with this source.
+        #[arg(long, value_parser = non_blank, required_unless_present = "id", conflicts_with = "id")]
+        source: Option<String>,
+        /// Delete the note with this ID.
         #[arg(long, value_parser = non_blank)]
-        source: String,
+        id: Option<String>,
     },
     /// Find up to five notes related to the query.
     Recall {
@@ -90,9 +94,13 @@ pub async fn run() -> Result<()> {
                 .await?;
             writeln!(io::stdout().lock(), "{id}")?;
         }
-        Command::Forget { source } => {
+        Command::Forget { source, id } => {
             // Deleting needs no model, so skip loading BGE.
-            let removed = store.forget(&source).await?;
+            let removed = match (source, id) {
+                (Some(source), _) => store.forget(&source).await?,
+                (None, Some(id)) => store.forget_id(&id).await?,
+                (None, None) => unreachable!("clap requires a target"),
+            };
             writeln!(io::stdout().lock(), "{removed}")?;
         }
         Command::Recall { rerank, query } => {
