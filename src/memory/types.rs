@@ -1,0 +1,54 @@
+use chrono::{DateTime, Utc};
+use serde::Serialize;
+
+/// Names the model and revision that produced an embedding.
+///
+/// Vectors from different models are not comparable, so a store keeps this
+/// identity with each note.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ModelId {
+    pub name: String,
+    pub revision: String,
+}
+
+pub struct Embedding {
+    pub model: ModelId,
+    pub vector: Vec<f32>,
+}
+
+impl Embedding {
+    pub fn l2_norm(&self) -> f32 {
+        l2_norm(&self.vector)
+    }
+
+    pub fn dot(&self, other: &Self) -> f32 {
+        self.vector
+            .iter()
+            .zip(&other.vector)
+            .map(|(a, b)| a * b)
+            .sum()
+    }
+}
+
+pub fn l2_norm(vector: &[f32]) -> f32 {
+    vector.iter().map(|value| value * value).sum::<f32>().sqrt()
+}
+
+pub struct NewNote {
+    pub id: String,
+    pub text: String,
+    pub created_at: DateTime<Utc>,
+    pub embedding: Embedding,
+}
+
+/// A note that a search returned.
+#[derive(Serialize)]
+pub struct Match {
+    pub id: String,
+    pub text: String,
+    pub created_at: DateTime<Utc>,
+    /// Cosine distance from the query. A lower value means a closer match.
+    pub cosine_distance: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rerank_score: Option<f32>,
+}

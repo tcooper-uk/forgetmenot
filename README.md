@@ -55,3 +55,17 @@ python3 scripts/benchmark-reranking.py > /tmp/forgetmenot-reranking.json
 ```
 
 The benchmark uses a temporary database with 72 synthetic notes and 36 labeled queries. It checks that both modes see the same 20 candidates and reports candidate recall, top-1 accuracy, MRR@5, per-query rank changes, and p50 and p95 latency. The default run measures two fresh CLI processes per query and mode. [Experiment methodology and results](docs/reranking-experiment.md)
+
+## Code layout
+
+The `memory` module defines the `Embedder`, `Reranker`, and `NoteStore` traits and the `Memory` service that uses them. It depends on no other module. The `models` and `storage` modules hold the implementations. The `cli` module connects them.
+
+| Path | Purpose |
+| --- | --- |
+| `src/memory/` | Shared types, the three traits, and the `Memory` service. |
+| `src/models/bge.rs` | `Embedder` for BGE small English v1.5, on Candle. |
+| `src/models/hs_rerank.rs` | `Reranker` for hs-rerank-1, on ONNX Runtime. |
+| `src/storage/lance.rs` | `NoteStore` for embedded LanceDB. |
+| `src/cli/` | Commands, JSON output, and the hidden `model-check` command. |
+
+To change a model or the database, add a type that implements the trait. Then change the type that `src/cli/mod.rs` creates. A store keeps the model name and revision with each note. Recall only compares notes from the model that embedded the query.
