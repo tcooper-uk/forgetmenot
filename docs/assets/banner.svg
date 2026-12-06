@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="t d">
+  <title id="t">Forgetmenot</title>
+  <desc id="d">A forget-me-not flower beside the word Forgetmenot and the tagline: remember notes, recall them by meaning, offline.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0e1a33"/>
+      <stop offset="1" stop-color="#1b2f5c"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#6fa8ff" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#6fa8ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="petal" cx="0.5" cy="0.85" r="0.9">
+      <stop offset="0" stop-color="#d6e6ff"/>
+      <stop offset="0.35" stop-color="#7fb0ff"/>
+      <stop offset="1" stop-color="#3f7be8"/>
+    </radialGradient>
+    <g id="p">
+      <ellipse cx="0" cy="-46" rx="34" ry="40" fill="url(#petal)"/>
+    </g>
+    <g id="dot"><circle r="3" fill="#9fc2ff"/></g>
+  </defs>
+
+  <rect width="1280" height="320" rx="24" fill="url(#bg)"/>
+
+  <!-- faint scatter of "notes" in embedding space -->
+  <g opacity="0.45">
+    <use href="#dot" x="760" y="62"/><use href="#dot" x="812" y="48"/><use href="#dot" x="1180" y="70"/>
+    <use href="#dot" x="1090" y="260"/><use href="#dot" x="1212" y="232"/><use href="#dot" x="980" y="282"/>
+    <use href="#dot" x="1130" y="118"/><use href="#dot" x="1236" y="150"/><use href="#dot" x="1046" y="44"/>
+    <use href="#dot" x="900" y="276"/><use href="#dot" x="1160" y="290"/><use href="#dot" x="60" y="40"/>
+    <use href="#dot" x="40" y="280"/><use href="#dot" x="300" y="292"/><use href="#dot" x="270" y="30"/>
+  </g>
+  <g stroke="#9fc2ff" stroke-opacity="0.18" stroke-width="1.5" fill="none">
+    <path d="M1130 118 L1236 150 L1212 232 L1090 260"/>
+    <path d="M760 62 L812 48 L1046 44 L1180 70"/>
+  </g>
+
+  <!-- flower -->
+  <g transform="translate(176 160)">
+    <circle r="130" fill="url(#glow)"/>
+    <g>
+      <use href="#p" transform="rotate(0)"/>
+      <use href="#p" transform="rotate(72)"/>
+      <use href="#p" transform="rotate(144)"/>
+      <use href="#p" transform="rotate(216)"/>
+      <use href="#p" transform="rotate(288)"/>
+    </g>
+    <g stroke="#ffffff" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round">
+      <path d="M0 -14 L0 -26" transform="rotate(0)"/>
+      <path d="M0 -14 L0 -26" transform="rotate(72)"/>
+      <path d="M0 -14 L0 -26" transform="rotate(144)"/>
+      <path d="M0 -14 L0 -26" transform="rotate(216)"/>
+      <path d="M0 -14 L0 -26" transform="rotate(288)"/>
+    </g>
+    <circle r="17" fill="#ffd34d"/>
+    <circle r="7" fill="#f2a516"/>
+  </g>
+
+  <!-- wordmark -->
+  <text x="352" y="172" fill="#ffffff" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="96" font-weight="700" letter-spacing="-2">forgetmenot</text>
+  <text x="356" y="226" fill="#b9cdf2" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" font-weight="400">Remember notes. Recall them by meaning. Offline.</text>
+</svg>
