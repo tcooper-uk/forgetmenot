@@ -13,6 +13,10 @@ Forgetmenot is a command-line tool that saves short notes and finds them again b
 
 It is one executable, `fmn`. Both models, their tokenizers, and the ONNX Runtime are built in, and notes live in a local LanceDB database. Nothing is downloaded at runtime, and it works with networking switched off on first launch.
 
+<p align="center">
+  <img src="docs/assets/demo.gif" alt="A terminal session: fmn remembers four notes, then recalls the right one for questions that share no keywords with it" width="100%">
+</p>
+
 ## Features
 
 - **Semantic recall.** Notes are embedded with [BGE small English v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) (384 dimensions) and searched by cosine distance.
@@ -126,6 +130,12 @@ To compare exact and reranked recall on 72 labelled notes and 36 queries:
 
 ```sh
 python3 scripts/benchmark-reranking.py > /tmp/forgetmenot-reranking.json
+```
+
+To record the demo GIF at the top of this README again with the release executable (needs `jq`, and `pip install pyte pillow`):
+
+```sh
+python3 scripts/record-demo.py
 ```
 
 The [CI workflow](.github/workflows/ci.yml) checks formatting, runs clippy, and runs `cargo test` on Linux for each pull request. Pushes to `main` also build the release executable and run the offline check on Linux x86-64 and macOS arm64.

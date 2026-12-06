@@ -31,7 +31,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
 
-COLS, ROWS = 88, 25
+COLS, ROWS = 88, 17
 FONT_SIZE = 15
 PAD = 18
 TITLE_BAR = 30
