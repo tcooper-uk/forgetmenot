@@ -82,6 +82,10 @@ Notes keep their exact text, including spaces and newlines. A note must contain 
 
 Reranking is opt-in. In the Apple Silicon comparison, GTE ranked 24 of 36 expected notes first, compared with 23 for exact cosine. The p95 latency was 430 ms with GTE and 70 ms with exact cosine. [Reranking experiment](docs/reranking-experiment.md)
 
+### Skills
+
+The [`skills/`](skills/README.md) folder has four agent skills that show an agent when and how to use these tools: `forgetmenot-recall`, `forgetmenot-remember`, `forgetmenot-forget`, and `forgetmenot-handoff`. Copy them into `.claude/skills/` in a project, or into `~/.claude/skills/` for all projects. [Install steps](skills/README.md#install)
+
 ### Visualise
 
 ```sh

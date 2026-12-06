@@ -29,6 +29,7 @@ The `memory` module defines the traits and the `Memory` service. It depends on n
 | `src/models/gte_rerank.rs` | `Reranker` for GTE ModernBERT Base INT8, on ONNX Runtime. |
 | `src/storage/lance.rs` | `NoteStore` for embedded LanceDB. |
 | `src/cli/` | Commands, JSON output, and the hidden `model-check` command. |
+| `skills/` | Agent skills that teach agents to use the MCP tools. Each has a `SKILL.md`. |
 | `tests/` | Integration tests that run the built executable. |
 | `scripts/` | Asset setup, the offline check, the seed script, and the reranking benchmark. |
 | `docs/` | The plan, the proof of concept, and the experiment results. |
