@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Exercise a copied release binary and measure the fixed retrieval fixture."""
+"""Run a copied release binary in a clean workspace and measure its speed and memory.
+
+scripts/verify-offline.sh runs this script with the network blocked. The behavior
+checks are in tests/cli.rs.
+"""
 
 import argparse
 import json
-import math
 import os
 import shutil
 import statistics
@@ -11,7 +14,6 @@ import subprocess
 import tempfile
 import time
 import uuid
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 
@@ -74,54 +76,6 @@ class Release:
         return json.loads(output), timing
 
 
-def persistence_checks(release):
-    db = release.work / "notes with spaces"
-    query = "Where should we go for a quiet coffee?"
-    for rerank in (False, True):
-        results, _ = release.recall(db, query, rerank)
-        require(results == [], "fresh store returned results")
-    require(not db.exists(), "recall created a database for a missing path")
-
-    for empty in ("", " \t\n"):
-        release.run("--db", db, "remember", empty, error="note cannot be empty")
-    release.run(
-        "--db", db, "remember", "coffee " * 511, error="accepts at most 512"
-    )
-    require(not db.exists(), "an invalid note created a database")
-
-    db.mkdir()
-    results, _ = release.recall(db, query)
-    require(results == [], "an existing empty directory returned results")
-    text = "  The user avoids busy cafés.\n\tSuggest somewhere quiet for coffee.  "
-    note_id = release.remember(db, text)
-    for rerank in (False, True):
-        results, _ = release.recall(db, query, rerank)
-        require(len(results) == 1, "expected exactly one persisted row")
-        match = results[0]
-        require(match["id"] == note_id and match["text"] == text, "persisted note changed")
-        require(match["created_at"].endswith("Z"), "expected a UTC creation time")
-        require(math.isfinite(match["cosine_distance"]), "expected a finite cosine distance")
-        require(("rerank_score" in match) == rerank, "incorrect recall score fields")
-        if rerank:
-            require(math.isfinite(match["rerank_score"]), "expected a finite reranker score")
-
-    release.run("--db", db, "remember", "coffee " * 511, error="accepts at most 512")
-    results, _ = release.recall(db, query)
-    require(len(results) == 1 and results[0]["id"] == note_id, "invalid note changed the store")
-    release.remember(release.work / "token-limit", "coffee " * 510)
-
-    shared_db = release.work / "concurrent-writers"
-    texts = ["Quiet coffee is better for work.", "Use decaf in the afternoon."]
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        writes = [pool.submit(release.remember, shared_db, note) for note in texts]
-        expected = dict(zip((write.result() for write in writes), texts))
-    results, _ = release.recall(shared_db, query)
-    require(
-        {row["id"]: row["text"] for row in results} == expected and len(results) == 2,
-        "concurrent writes lost or duplicated a note",
-    )
-
-
 def rank(rows, target):
     return next((index for index, row in enumerate(rows, 1) if row["id"] == target), None)
 
@@ -137,45 +91,23 @@ def performance(samples):
 def retrieval_check(release, fixture):
     db = release.work / "fixture-db"
     ids = {key: release.remember(db, text) for key, text in fixture["notes"].items()}
-    require(len(ids) == len(set(ids.values())), "remember returned duplicate IDs")
 
     timings = {False: [], True: []}
-    public_results = {}
     for item in fixture["queries"]:
         for rerank in timings:
-            results, sample = release.recall(db, item["text"], rerank)
-            require(len(results) == 5, "public recall did not cap results at five")
+            _, sample = release.recall(db, item["text"], rerank)
             timings[rerank].append(sample)
-            public_results[item["expected"], rerank] = results
 
     ranks = []
     for item in fixture["queries"]:
-        expected, query = item["expected"], item["text"]
-        exact, _ = release.recall(db, query, command="candidates")
-        reranked, _ = release.recall(db, query, rerank=True, command="candidates")
-        pool = min(20, len(ids))
-        require(len(exact) == len(reranked) == pool, "incorrect candidate pool size")
-        require(
-            {row["id"] for row in exact} == {row["id"] for row in reranked},
-            "reranking changed the candidate pool",
-        )
-        require(exact[:5] == public_results[expected, False], "exact recall returned different rows")
-        require(
-            reranked[:5] == public_results[expected, True], "reranked recall returned different rows"
-        )
-        exact_rank = rank(exact, ids[expected])
-        reranked_rank = rank(reranked, ids[expected])
-        if expected in {"quiet-cafes", "lancedb-layout"}:
-            require(
-                exact_rank in range(1, 6) and reranked_rank in range(1, 6),
-                f"{expected} missed the top five in an example workflow",
-            )
+        exact, _ = release.recall(db, item["text"], command="candidates")
+        reranked, _ = release.recall(db, item["text"], rerank=True, command="candidates")
         ranks.append(
             {
-                "query": query,
-                "expected": expected,
-                "exact_rank": exact_rank,
-                "reranked_rank": reranked_rank,
+                "query": item["text"],
+                "expected": item["expected"],
+                "exact_rank": rank(exact, ids[item["expected"]]),
+                "reranked_rank": rank(reranked, ids[item["expected"]]),
             }
         )
 
@@ -196,15 +128,10 @@ def main():
         release = Release(args.binary.resolve(strict=True), Path(work))
         model_output, smoke_timing = release.run("model-check")
         model = json.loads(model_output)
-        require(model["dimensions"] == 384, "BGE returned the wrong dimension")
-        require(abs(model["l2_norm"] - 1.0) < 1e-5, "BGE did not return a unit vector")
-        require(model["relevant_logit"] > model["irrelevant_logit"], "incorrect reranking")
-        persistence_checks(release)
         report = {
             "platform": f"{os.uname().sysname} {os.uname().machine}",
             "binary_bytes": release.binary.stat().st_size,
             "model_check": {**model, **smoke_timing},
-            "persistence_checks": "passed",
             **retrieval_check(release, fixture),
         }
     print(json.dumps(report, indent=2, ensure_ascii=False))

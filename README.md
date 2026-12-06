@@ -6,7 +6,7 @@ BGE small English v1.5 produces the 384-dimensional embeddings. Hindsight's hs-r
 
 ## Build on Apple Silicon
 
-Run these commands from the repository in a native arm64 terminal. The build needs Xcode Command Line Tools, Python 3, curl, and rustup. The repository pins Rust 1.95.0. If the command line tools are missing, install them with `xcode-select --install`. [Install rustup](https://rustup.rs/)
+Run these commands from the repository in a native arm64 terminal. The build needs Xcode Command Line Tools, Python 3, curl, and rustup. The repository pins Rust 1.100.1. If the command line tools are missing, install them with `xcode-select --install`. [Install rustup](https://rustup.rs/)
 
 ```sh
 uname -m                                 # arm64
@@ -42,13 +42,16 @@ target/release/forgetmenot --db ./memories visualise
 
 The command prints a local address, `http://127.0.0.1:8765` by default. Open it in a browser. The page shows each note as a dot. The map view places similar notes close together. The time line view orders notes by creation time. Point at a dot to read the note. Type a query to mark the matching notes and see their distance. The server only accepts requests for `127.0.0.1` and `localhost`. Use `--port` to change the port.
 
-## Verify the release
+## Test and verify the release
 
 ```sh
+cargo test --release --locked --offline --jobs 2
 scripts/verify-offline.sh
 ```
 
-The check copies the executable into a temporary workspace with a fresh home directory. It runs the model checks, verifies persistence between separate CLI processes, tests the token boundary, and prints rankings, latency, and peak RSS for the 24-note fixture. On Apple Silicon it blocks networking using macOS Sandbox. On Linux it uses a Docker container with networking disabled and no model cache or inference runtime. Docker may pull the test image before starting the offline check.
+The tests include integration tests in `tests/cli.rs`. They run the executable with the real models. They check persistence between separate CLI processes, the token boundary, the fixture rankings, and the `visualise` server. Always use `--release`, because the models are too slow in a debug build.
+
+`scripts/verify-offline.sh` copies the executable into a temporary workspace with a fresh home directory. It checks that the executable links only to system libraries and runs the model check. It prints rankings, latency, and peak RSS for the 24-note fixture. On Apple Silicon it blocks networking using macOS Sandbox. On Linux it uses a Docker container with networking disabled and no model cache or inference runtime. Docker may pull the test image before starting the offline check.
 
 The GitHub Actions workflow runs these commands on native Linux x86-64 and macOS arm64 runners. [POC release workflow](.github/workflows/poc.yml)
 
