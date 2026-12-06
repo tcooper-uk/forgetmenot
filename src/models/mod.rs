@@ -1,10 +1,10 @@
 //! Embedded model implementations.
 
 mod bge;
-mod hs_rerank;
+mod gte_rerank;
 
 pub use bge::Bge;
-pub use hs_rerank::HsRerank;
+pub use gte_rerank::GteRerank;
 
 use anyhow::{Error, Result};
 use tokenizers::{Tokenizer, TruncationParams};

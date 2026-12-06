@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure the ranking and latency impact of hs-rerank-1 on labeled notes."""
+"""Measure the ranking and latency impact of the bundled GTE reranker on labeled notes."""
 
 import argparse
 import hashlib

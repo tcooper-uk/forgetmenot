@@ -1,6 +1,6 @@
 # Reranking experiment
 
-The benchmark compares exact cosine search with hs-rerank-1 on the same candidate pool. Run it with the release executable you already built.
+The benchmark compares exact cosine search with the bundled GTE ModernBERT Base INT8 reranker on the same candidate pool. Run it with the current release executable.
 
 ```sh
 python3 scripts/benchmark-reranking.py > /tmp/forgetmenot-reranking.json
@@ -20,9 +20,13 @@ Use `--fixture` to supply another JSON file with the same structure. The `notes`
 - **Top-1 accuracy** is the fraction of queries whose labeled note ranks first. **MRR@5** averages the reciprocal rank of the labeled note, with zero credit beyond the top five. Wins and losses count increases and decreases in reciprocal rank, respectively. The report includes the full candidate rank and the returned top five for both modes.
 - **Latency** measures public `recall` calls from fresh processes after diagnostic queries, with OS caching available. The script shuffles query order and alternates which mode runs first. The p50 is the median and the p95 uses the nearest-rank percentile. The default two rounds produce 72 samples per mode. The report also records the maximum measured RSS.
 
+## Model choice
+
+The four-way benchmark compared exact cosine, hs-rerank-1, GTE INT8, and MiniLM INT8. GTE had the best top-1 accuracy and MRR@5 on Linux and Apple Silicon. On the MacBook, it raised top-1 accuracy from 23/36 to 24/36 relative to exact cosine and reduced p95 latency by 64 ms and peak memory by 48% relative to hs-rerank-1. Exact cosine is the default, and `--rerank` selects GTE. [Four-way results](https://github.com/tcooper-uk/forgetmenot/blob/ce809eadab629ce79abbddd9d544cc025570bbad/docs/reranking-experiment.md#compare-gte-and-minilm)
+
 ## Linux results
 
-The benchmark ran on 6 December 2026 using the existing Linux x86-64 POC release inside a Debian 13 container with networking disabled. Candidate recall@20 was 35/36. The current schema-approval note fell outside the pool, so both modes missed it.
+The original benchmark ran on 6 December 2026 using the Linux x86-64 POC release with hs-rerank-1 inside a Debian 13 container with networking disabled. Candidate recall@20 was 35/36. The current schema-approval note fell outside the pool, so both modes missed it.
 
 | Metric | Exact cosine | With reranking |
 | --- | ---: | ---: |

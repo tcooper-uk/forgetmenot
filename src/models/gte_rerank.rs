@@ -2,29 +2,36 @@ use std::thread;
 
 use anyhow::{Context, Error, Result, anyhow};
 use ort::{session::Session, value::Tensor};
+use serde::Deserialize;
 use tokenizers::{Tokenizer, TruncationParams};
 
 use super::load_tokenizer;
 use crate::memory::Reranker;
 
-const TOKEN_LIMIT: usize = 8192;
 const MAX_THREADS: usize = 4;
 
-const TOKENIZER: &[u8] = include_bytes!("../../.assets/reranker/tokenizer.json");
-const GRAPH: &[u8] = include_bytes!("../../.assets/reranker/model.onnx");
+const CONFIG: &[u8] = include_bytes!("../../.assets/rerankers/gte-int8/config.json");
+const TOKENIZER: &[u8] = include_bytes!("../../.assets/rerankers/gte-int8/tokenizer.json");
+const GRAPH: &[u8] = include_bytes!("../../.assets/rerankers/gte-int8/model.onnx");
 
-/// Hindsight's hs-rerank-1, which runs on ONNX Runtime.
-pub struct HsRerank {
+#[derive(Deserialize)]
+struct Config {
+    max_position_embeddings: usize,
+}
+
+/// GTE ModernBERT Base INT8, which runs on ONNX Runtime.
+pub struct GteRerank {
     tokenizer: Tokenizer,
     session: Session,
 }
 
-impl HsRerank {
+impl GteRerank {
     pub fn load() -> Result<Self> {
+        let config: Config = serde_json::from_slice(CONFIG).context("read GTE configuration")?;
         let tokenizer = load_tokenizer(
             TOKENIZER,
             Some(TruncationParams {
-                max_length: TOKEN_LIMIT,
+                max_length: config.max_position_embeddings,
                 ..Default::default()
             }),
         )?;
@@ -39,13 +46,13 @@ impl HsRerank {
             .with_intra_threads(threads)
             .map_err(ort::Error::<()>::from)?
             .commit_from_memory(GRAPH)
-            .context("load embedded hs-rerank-1 ONNX model")?;
+            .context("load embedded GTE ONNX model")?;
 
         Ok(Self { tokenizer, session })
     }
 }
 
-impl Reranker for HsRerank {
+impl Reranker for GteRerank {
     fn score(&mut self, query: &str, note: &str) -> Result<f32> {
         let pair = self
             .tokenizer
@@ -59,11 +66,11 @@ impl Reranker for HsRerank {
         })?;
         let (_, logits) = outputs
             .get("logits")
-            .context("hs-rerank-1 did not return logits")?
+            .context("GTE did not return logits")?
             .try_extract_tensor::<f32>()?;
         match logits {
             [score] if score.is_finite() => Ok(*score),
-            _ => Err(anyhow!("hs-rerank-1 did not return one finite score")),
+            _ => Err(anyhow!("GTE did not return one finite score")),
         }
     }
 }
