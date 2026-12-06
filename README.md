@@ -45,3 +45,13 @@ The check copies the executable into a temporary workspace with a fresh home dir
 The GitHub Actions workflow runs these commands on native Linux x86-64 and macOS arm64 runners. [POC release workflow](.github/workflows/poc.yml)
 
 The Linux and Apple Silicon runs recorded retrieval ranks, startup time, latency, and peak memory. [POC results](docs/poc-results.md)
+
+## Compare reranking
+
+Run the labeled benchmark with the existing release executable.
+
+```sh
+python3 scripts/benchmark-reranking.py > /tmp/forgetmenot-reranking.json
+```
+
+The benchmark uses a temporary database with 72 synthetic notes and 36 labeled queries. It checks that both modes see the same 20 candidates and reports candidate recall, top-1 accuracy, MRR@5, per-query rank changes, and p50 and p95 latency. The default run measures two fresh CLI processes per query and mode. [Experiment methodology and results](docs/reranking-experiment.md)
