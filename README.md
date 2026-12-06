@@ -16,7 +16,7 @@ It is one executable, `fmn`. Both models, their tokenizers, and the ONNX Runtime
 ## Features
 
 - **Semantic recall.** Notes are embedded with [BGE small English v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) (384 dimensions) and searched by cosine distance.
-- **Optional reranking.** `--rerank` re-scores the top 20 candidates with the [hs-rerank-1](https://huggingface.co/hindsight-ai/hs-rerank-1) cross-encoder.
+- **Optional reranking.** `--rerank` re-scores the top 20 candidates with the GTE ModernBERT Base INT8 cross-encoder. [GTE model](https://huggingface.co/Alibaba-NLP/gte-reranker-modernbert-base)
 - **Fully offline.** Models are pinned, verified, and compiled into the binary.
 - **JSON output.** `recall` prints JSON, so scripts and coding agents can use it directly.
 - **Visual map.** `visualise` serves a local page that plots your notes by similarity or by time.
@@ -56,7 +56,7 @@ Notes are stored in `./memories` by default. Use `--db <path>` to choose another
 
 Notes keep their exact text, including spaces and newlines. A note must contain at least one non-whitespace character and fit within 512 BGE tokens. Queries have the same limit, which includes the BGE retrieval instruction.
 
-Reranking is opt-in. In our benchmarks it made recall about 7–13× slower and used 2.5–3× more memory, without improving accuracy. See [POC results](docs/poc-results.md) and the [reranking experiment](docs/reranking-experiment.md).
+Reranking is opt-in. In the Apple Silicon comparison, GTE ranked 24 of 36 expected notes first, compared with 23 for exact cosine. The p95 latency was 430 ms with GTE and 70 ms with exact cosine. [Reranking experiment](docs/reranking-experiment.md)
 
 ### Visualise
 
@@ -109,7 +109,7 @@ src/
 ├── memory/            traits (Embedder, Reranker, NoteStore) and the Memory service
 ├── models/
 │   ├── bge.rs         Embedder: BGE small English v1.5 on Candle
-│   └── hs_rerank.rs   Reranker: hs-rerank-1 on ONNX Runtime
+│   └── gte_rerank.rs  Reranker: GTE ModernBERT Base INT8 on ONNX Runtime
 ├── storage/
 │   └── lance.rs       NoteStore: embedded LanceDB
 └── cli/               commands, JSON output, and the visualise web page
@@ -130,7 +130,7 @@ Each note is stored with the name and revision of the model that embedded it. Re
 
 ## Acknowledgements
 
-The model choices follow [Hindsight](https://github.com/hindsightai/hindsight). Forgetmenot is built on [Candle](https://github.com/huggingface/candle), [Tokenizers](https://github.com/huggingface/tokenizers), [ort](https://github.com/pykeio/ort), and [LanceDB](https://github.com/lancedb/lancedb).
+Forgetmenot is built on Candle, Tokenizers, ort, and LanceDB. [Candle](https://github.com/huggingface/candle) · [Tokenizers](https://github.com/huggingface/tokenizers) · [ort](https://github.com/pykeio/ort) · [LanceDB](https://github.com/lancedb/lancedb)
 
 ## License
 
@@ -143,4 +143,4 @@ at your option.
 
 Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
 
-The embedded models keep their own licences. See the [BGE](https://huggingface.co/BAAI/bge-small-en-v1.5) and [hs-rerank-1](https://huggingface.co/hindsight-ai/hs-rerank-1) model cards.
+The embedded models keep their own licences. [BGE model card](https://huggingface.co/BAAI/bge-small-en-v1.5) · [GTE model card](https://huggingface.co/Alibaba-NLP/gte-reranker-modernbert-base)

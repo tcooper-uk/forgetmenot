@@ -8,7 +8,7 @@ use std::{
 
 use crate::{
     memory::{self, Embedder, Match, Memory, NoteStore},
-    models::{Bge, HsRerank},
+    models::{Bge, GteRerank},
     storage::LanceStore,
 };
 use anyhow::Result;
@@ -32,7 +32,7 @@ enum Command {
     Remember { note: String },
     /// Find up to five notes related to the query.
     Recall {
-        /// Rerank the nearest 20 candidates with hs-rerank-1.
+        /// Rerank the nearest 20 candidates with GTE ModernBERT Base INT8.
         #[arg(long)]
         rerank: bool,
         query: String,
@@ -67,7 +67,7 @@ pub async fn run() -> Result<()> {
             print_json(&matches)?;
         }
         Command::Visualise { port } => serve::run(Memory::new(Bge::load()?, store), port).await?,
-        Command::ModelCheck => print_json(&check::run(Bge::load()?, HsRerank::load)?)?,
+        Command::ModelCheck => print_json(&check::run(Bge::load()?, GteRerank::load)?)?,
         Command::Candidates { rerank, query } => {
             let memory = Memory::new(Bge::load()?, store);
             print_json(&recall(&memory, &query, rerank).await?)?
@@ -85,7 +85,7 @@ async fn recall(
 ) -> Result<Vec<Match>> {
     let mut matches = memory.recall(query).await?;
     if rerank && !matches.is_empty() {
-        memory::rerank(&mut HsRerank::load()?, query, &mut matches)?;
+        memory::rerank(&mut GteRerank::load()?, query, &mut matches)?;
     }
     Ok(matches)
 }

@@ -25,7 +25,7 @@ The `memory` module defines the traits and the `Memory` service. It depends on n
 | --- | --- |
 | `src/memory/` | Shared types, the `Embedder`, `Reranker`, and `NoteStore` traits, and the `Memory` service. |
 | `src/models/bge.rs` | `Embedder` for BGE small English v1.5, on Candle. |
-| `src/models/hs_rerank.rs` | `Reranker` for hs-rerank-1, on ONNX Runtime. |
+| `src/models/gte_rerank.rs` | `Reranker` for GTE ModernBERT Base INT8, on ONNX Runtime. |
 | `src/storage/lance.rs` | `NoteStore` for embedded LanceDB. |
 | `src/cli/` | Commands, JSON output, and the hidden `model-check` command. |
 | `tests/` | Integration tests that run the built executable. |
