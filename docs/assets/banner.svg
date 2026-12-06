@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="t d">
+  <title id="t">Forgetmenot</title>
+  <desc id="d">A small graph of connected nodes beside the word forgetmenot and the tagline: remember notes, recall them by meaning, offline.</desc>
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#ffffff" fill-opacity="0.07"/>
+    </pattern>
+  </defs>
+
+  <rect width="1280" height="320" rx="24" fill="#0a0a0a"/>
+  <rect width="1280" height="320" rx="24" fill="url(#grid)"/>
+
+  <!-- background constellation: notes in embedding space -->
+  <g stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5" fill="none">
+    <path d="M760 70 L826 52 L948 84 L1046 46 L1180 74"/>
+    <path d="M948 84 L1100 170"/>
+    <path d="M1150 126 L1236 160 L1214 236 L1124 266 L1100 170 L1150 126"/>
+    <path d="M1124 266 L1010 290"/>
+  </g>
+  <g fill="#ffffff" fill-opacity="0.5">
+    <circle cx="760" cy="70" r="3"/><circle cx="826" cy="52" r="3"/><circle cx="948" cy="84" r="3.5"/>
+    <circle cx="1046" cy="46" r="3"/><circle cx="1180" cy="74" r="3"/><circle cx="1100" cy="170" r="4"/>
+    <circle cx="1150" cy="126" r="3"/><circle cx="1236" cy="160" r="3"/><circle cx="1214" cy="236" r="3"/>
+    <circle cx="1124" cy="266" r="3.5"/><circle cx="1010" cy="290" r="3"/>
+  </g>
+  <g fill="#ffffff" fill-opacity="0.25">
+    <circle cx="880" cy="200" r="2"/><circle cx="1180" cy="196" r="2"/><circle cx="700" cy="280" r="2"/>
+    <circle cx="1240" cy="40" r="2"/><circle cx="60" cy="44" r="2"/><circle cx="40" cy="282" r="2"/><circle cx="300" cy="290" r="2"/>
+  </g>
+
+  <!-- mark: five notes linked to one recalled memory -->
+  <g transform="translate(176 160)">
+    <g stroke="#ffffff" stroke-width="3" stroke-linecap="round" fill="none">
+      <path d="M0 0 L0 -84 M0 0 L80 -26 M0 0 L49 68 M0 0 L-49 68 M0 0 L-80 -26" stroke-opacity="0.9"/>
+      <path d="M0 -84 L80 -26 L49 68 L-49 68 L-80 -26 Z" stroke-opacity="0.35" stroke-width="2"/>
+    </g>
+    <g fill="#0a0a0a" stroke="#ffffff" stroke-width="3">
+      <circle cx="0" cy="-84" r="12"/>
+      <circle cx="80" cy="-26" r="12"/>
+      <circle cx="49" cy="68" r="12"/>
+      <circle cx="-49" cy="68" r="12"/>
+      <circle cx="-80" cy="-26" r="12"/>
+    </g>
+    <circle r="22" fill="#ffffff"/>
+  </g>
+
+  <!-- wordmark -->
+  <text x="352" y="172" fill="#ffffff" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="96" font-weight="700" letter-spacing="-2">forgetmenot</text>
+  <text x="356" y="226" fill="#a3a3a3" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="30" font-weight="400">Remember notes. Recall them by meaning. Offline.</text>
+</svg>

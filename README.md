@@ -1,82 +1,146 @@
-# Forgetmenot
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="Forgetmenot: remember notes, recall them by meaning, offline" width="100%">
+</p>
 
-Forgetmenot saves short notes in a local LanceDB database and retrieves them by meaning. The Rust release executable contains both models, both tokenizers, and the CPU ONNX Runtime.
+<p align="center">
+  <a href="https://github.com/tcooper-uk/forgetmenot/actions/workflows/ci.yml"><img src="https://github.com/tcooper-uk/forgetmenot/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <img src="https://img.shields.io/badge/rust-1.100-orange?logo=rust" alt="Rust 1.100">
+  <img src="https://img.shields.io/badge/platforms-macOS%20arm64%20%7C%20Linux%20x86--64-blue" alt="Platforms: macOS arm64, Linux x86-64">
+  <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-green" alt="License: MIT OR Apache-2.0"></a>
+</p>
 
-BGE small English v1.5 produces the 384-dimensional embeddings. Hindsight's hs-rerank-1 scores query and note pairs when reranking is requested. [BGE model](https://huggingface.co/BAAI/bge-small-en-v1.5) · [Reranker model](https://huggingface.co/hindsight-ai/hs-rerank-1)
+Forgetmenot is a command-line tool that saves short notes and finds them again by meaning, not by keyword. Ask for "a quiet coffee" and it finds the note that says "the user doesn't like busy cafés".
 
-## Build on Apple Silicon
+It is one executable, `fmn`. Both models, their tokenizers, and the ONNX Runtime are built in, and notes live in a local LanceDB database. Nothing is downloaded at runtime, and it works with networking switched off on first launch.
 
-Run these commands from the repository in a native arm64 terminal. The build needs Xcode Command Line Tools, Python 3, curl, and rustup. The repository pins Rust 1.100.1. If the command line tools are missing, install them with `xcode-select --install`. [Install rustup](https://rustup.rs/)
+## Features
+
+- **Semantic recall.** Notes are embedded with [BGE small English v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) (384 dimensions) and searched by cosine distance.
+- **Optional reranking.** `--rerank` re-scores the top 20 candidates with the [hs-rerank-1](https://huggingface.co/hindsight-ai/hs-rerank-1) cross-encoder.
+- **Fully offline.** Models are pinned, verified, and compiled into the binary.
+- **JSON output.** `recall` prints JSON, so scripts and coding agents can use it directly.
+- **Visual map.** `visualise` serves a local page that plots your notes by similarity or by time.
+
+## Quick start
 
 ```sh
-uname -m                                 # arm64
+fmn remember "The user doesn't like busy cafés, we should only recommend quiet ones"
+fmn recall "Where should we go for a quiet coffee?"
+```
+
+`remember` prints the new note's UUID. `recall` prints up to five matches, closest first:
+
+```json
+[
+  {
+    "id": "6f1c2a4e-…",
+    "text": "The user doesn't like busy cafés, we should only recommend quiet ones",
+    "created_at": "2026-12-06T10:15:02.123Z",
+    "cosine_distance": 0.326
+  }
+]
+```
+
+Lower `cosine_distance` means a closer match. With `--rerank`, each match also has a `rerank_score`, and the matches are ordered by it, highest first.
+
+Notes are stored in `./memories` by default. Use `--db <path>` to choose another directory.
+
+## Usage
+
+| Command | What it does |
+| --- | --- |
+| `fmn remember <note>` | Save a note and print its UUID. |
+| `fmn recall <query>` | Print up to five matching notes as JSON. |
+| `fmn recall --rerank <query>` | Rerank the nearest 20 candidates before printing. |
+| `fmn visualise [--port 8765]` | Serve a map of the notes at `http://127.0.0.1:8765`. |
+
+Notes keep their exact text, including spaces and newlines. A note must contain at least one non-whitespace character and fit within 512 BGE tokens. Queries have the same limit, which includes the BGE retrieval instruction.
+
+Reranking is opt-in. In our benchmarks it made recall about 7–13× slower and used 2.5–3× more memory, without improving accuracy. See [POC results](docs/poc-results.md) and the [reranking experiment](docs/reranking-experiment.md).
+
+### Visualise
+
+```sh
+fmn visualise
+```
+
+Open the printed address in a browser. Each note is a dot. The map view places similar notes close together, and the timeline view orders them by creation time. Point at a dot to read the note, or type a query to highlight the matches and their distances. The server only answers requests for `127.0.0.1` and `localhost`. Use `--port 0` to let the system pick a port.
+
+## Build from source
+
+You need Python 3, curl, and [rustup](https://rustup.rs/). The repository pins Rust 1.100.1.
+
+- **macOS (Apple Silicon):** Xcode Command Line Tools (`xcode-select --install`). Use a native arm64 terminal.
+- **Linux (x86-64):** a C/C++ toolchain and pkg-config.
+
+```sh
 python3 scripts/setup.py
 cargo fetch --locked
 cargo build --release --locked --offline --jobs 2
 ```
 
-Setup downloads and verifies the pinned models, static ONNX Runtime archive, and Protocol Buffers compiler. The first build compiles LanceDB and its dependencies from source. The two-job limit helps keep memory use manageable on a MacBook. Run the same commands on Linux x86-64 with a C/C++ toolchain and pkg-config.
+`scripts/setup.py` downloads and checks the pinned models, a static ONNX Runtime, and the Protocol Buffers compiler into `.assets/`. The build fails if that folder is empty. The first build compiles LanceDB from source, and `--jobs 2` keeps memory use reasonable on a laptop.
 
-## Remember and recall
+The executable is written to `target/release/fmn`. You can copy it to another machine with the same OS and architecture. It only needs a writable directory for the database.
 
-```sh
-target/release/fmn --db ./memories remember \
-  "The user doesn't like busy cafes, we should only recommend quite ones"
-target/release/fmn --db ./memories recall \
-  "Where should we go for a quiet coffee?"
-target/release/fmn --db ./memories recall --rerank \
-  "Where should we go for a quiet coffee?"
-```
-
-`remember` prints the persisted UUID. It preserves the original text, including spaces and newlines. Notes must have at least one non-whitespace character and fit within 512 BGE tokens, including special tokens. Queries have the same limit, which also includes the BGE retrieval instruction.
-
-`recall` returns up to five matches as JSON. Lower cosine distance means a closer match. `--rerank` orders the same pool of up to 20 candidates by descending relevance logit and adds `rerank_score` to each match. The database path defaults to `./memories`.
-
-Copy `target/release/fmn` to a compatible machine of the same OS and architecture. The executable needs a writable location for the database.
-
-## Visualise notes
+## Testing
 
 ```sh
-target/release/fmn --db ./memories visualise
+cargo test --locked --offline --jobs 2   # unit and integration tests
+scripts/verify-offline.sh                # standalone check with networking blocked
 ```
 
-The command prints a local address, `http://127.0.0.1:8765` by default. Open it in a browser. The page shows each note as a dot. The map view places similar notes close together. The time line view orders notes by creation time. Point at a dot to read the note. Type a query to mark the matching notes and see their distance. The server only accepts requests for `127.0.0.1` and `localhost`. Use `--port` to change the port.
+The unit tests use fake stores and need no models. The integration tests in `tests/cli.rs` run the executable with the real models. They check `remember` and `recall`, persistence across separate processes, the token limit, the fixture rankings, and the `visualise` server. Add `--release` to reuse the release build; the integration tests then run about twice as fast.
 
-## Test and verify the release
+`verify-offline.sh` copies the executable into a temporary workspace with a fresh home directory. It checks that the executable links only to system libraries, runs the model check, and reports rankings, latency, and peak memory for a 24-note fixture. On macOS it blocks networking with the macOS sandbox. On Linux it runs inside a Docker container with networking disabled.
 
-```sh
-cargo test --locked --offline --jobs 2
-scripts/verify-offline.sh
-```
-
-The tests include integration tests in `tests/cli.rs`. They run the executable with the real models. They check persistence between separate CLI processes, the token boundary, the fixture rankings, and the `visualise` server. `cargo test` works. Add `--release` to reuse the release build. The integration tests then run about two times faster.
-
-`scripts/verify-offline.sh` copies the executable into a temporary workspace with a fresh home directory. It checks that the executable links only to system libraries and runs the model check. It prints rankings, latency, and peak RSS for the 24-note fixture. On Apple Silicon it blocks networking using macOS Sandbox. On Linux it uses a Docker container with networking disabled and no model cache or inference runtime. Docker may pull the test image before starting the offline check.
-
-The CI workflow checks formatting, runs clippy, and runs `cargo test` on Linux for each pull request. Pushes to `main` and manual runs also build the release executable and run the offline check on Linux x86-64 and macOS arm64. [CI workflow](.github/workflows/ci.yml)
-
-The Linux and Apple Silicon runs recorded retrieval ranks, startup time, latency, and peak memory. [POC results](docs/poc-results.md)
-
-## Compare reranking
-
-Run the labeled benchmark with the existing release executable.
+To compare exact and reranked recall on 72 labelled notes and 36 queries:
 
 ```sh
 python3 scripts/benchmark-reranking.py > /tmp/forgetmenot-reranking.json
 ```
 
-The benchmark uses a temporary database with 72 synthetic notes and 36 labeled queries. It checks that both modes see the same 20 candidates and reports candidate recall, top-1 accuracy, MRR@5, per-query rank changes, and p50 and p95 latency. The default run measures two fresh CLI processes per query and mode. [Experiment methodology and results](docs/reranking-experiment.md)
+The [CI workflow](.github/workflows/ci.yml) checks formatting, runs clippy, and runs `cargo test` on Linux for each pull request. Pushes to `main` also build the release executable and run the offline check on Linux x86-64 and macOS arm64.
 
-## Code layout
+## How it works
 
-The `memory` module defines the `Embedder`, `Reranker`, and `NoteStore` traits and the `Memory` service that uses them. It depends on no other module. The `models` and `storage` modules hold the implementations. The `cli` module connects them.
+```
+src/
+├── memory/            traits (Embedder, Reranker, NoteStore) and the Memory service
+├── models/
+│   ├── bge.rs         Embedder: BGE small English v1.5 on Candle
+│   └── hs_rerank.rs   Reranker: hs-rerank-1 on ONNX Runtime
+├── storage/
+│   └── lance.rs       NoteStore: embedded LanceDB
+└── cli/               commands, JSON output, and the visualise web page
+tests/
+└── cli.rs             integration tests that run the built executable
+```
 
-| Path | Purpose |
-| --- | --- |
-| `src/memory/` | Shared types, the three traits, and the `Memory` service. |
-| `src/models/bge.rs` | `Embedder` for BGE small English v1.5, on Candle. |
-| `src/models/hs_rerank.rs` | `Reranker` for hs-rerank-1, on ONNX Runtime. |
-| `src/storage/lance.rs` | `NoteStore` for embedded LanceDB. |
-| `src/cli/` | Commands, JSON output, the `visualise` web page, and the hidden `model-check` command. |
+The `memory` module defines the traits and depends on nothing else. `models` and `storage` implement them, and `cli` wires them together. To swap a model or the database, add a type that implements the trait and change the type that `src/cli/mod.rs` creates.
 
-To change a model or the database, add a type that implements the trait. Then change the type that `src/cli/mod.rs` creates. A store keeps the model name and revision with each note. Recall only compares notes from the model that embedded the query.
+Each note is stored with the name and revision of the model that embedded it. Recall only compares notes from the same model as the query, so changing the embedder never mixes incompatible vectors.
+
+## Documentation
+
+- [Project plan](docs/plan.md): goals and open decisions
+- [Proof of concept plan](docs/poc-plan.md)
+- [POC results](docs/poc-results.md): ranks, latency, and memory on Linux and macOS
+- [Reranking experiment](docs/reranking-experiment.md)
+
+## Acknowledgements
+
+The model choices follow [Hindsight](https://github.com/hindsightai/hindsight). Forgetmenot is built on [Candle](https://github.com/huggingface/candle), [Tokenizers](https://github.com/huggingface/tokenizers), [ort](https://github.com/pykeio/ort), and [LanceDB](https://github.com/lancedb/lancedb).
+
+## License
+
+Licensed under either of
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
+
+at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
+
+The embedded models keep their own licences. See the [BGE](https://huggingface.co/BAAI/bge-small-en-v1.5) and [hs-rerank-1](https://huggingface.co/hindsight-ai/hs-rerank-1) model cards.
