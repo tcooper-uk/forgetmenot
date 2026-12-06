@@ -1,0 +1,36 @@
+{
+  "notes": {
+    "quiet-cafes": "The user doesn't like busy cafes, we should only recommend quite ones",
+    "lancedb-layout": "The coding decision for Forgetmenot was to store each original note and its derived embedding together in one LanceDB row so a write keeps them in sync.",
+    "train-seats": "For the train to Edinburgh, book a forward-facing aisle seat. Facing backwards makes the user feel sick.",
+    "backup-rotation": "Keep seven daily database backups and one archive per month. A restore drill is scheduled for the first Monday.",
+    "plant-watering": "Wait until the top two centimetres of soil are dry before watering the rosemary on the kitchen windowsill.",
+    "pull-request": "Before asking for review on a Rust pull request, run cargo fmt --check and cargo test --locked.",
+    "cafe-opening": "The busy café by the station starts serving coffee at six on weekdays.",
+    "cafe-meeting": "Our Friday meeting is at the coffee shop next to the station because the whole group knows where it is.",
+    "quiet-library": "The upstairs reading room at the library is quiet in the morning and does not allow food or drinks.",
+    "espresso-grind": "Grind the espresso beans a little finer if the shot finishes in less than twenty seconds.",
+    "vector-index": "The initial release should scan embeddings with exact cosine distance. Consider a vector index when the data grows.",
+    "notes-export": "An optional future export could write original note text as Markdown documents, one file per note.",
+    "reranker-weights": "Use the int8 ONNX export for the CPU reranker and bundle its tokenizer with the release.",
+    "train-payment": "The Edinburgh train ticket was paid on the card ending in 4726. The receipt is in the travel folder.",
+    "train-table": "Four colleagues booked a table bay on a train to York so they can work together.",
+    "sandbox-retention": "The staging dashboard shows database snapshot retention of thirty days. That setting is for the sandbox only and should not be used for our database.",
+    "storage-capacity": "The free disk space alert threshold is fifteen percent on the machine hosting the staging database.",
+    "rosemary-recipe": "Crush fresh rosemary and garlic together for the roasted potatoes.",
+    "pothos-watering": "The pothos by the desk gets water about once a week in spring.",
+    "windowsill": "The morning sun comes through the kitchen window, so keep the olive oil in a cupboard.",
+    "lint-typescript": "The frontend pull request template asks for pnpm lint and pnpm test before requesting review.",
+    "format-on-save": "The editor is configured to run rustfmt automatically when a Rust source file is saved.",
+    "api-tests": "Integration tests should use a temporary directory and a fresh database for each test case.",
+    "old-review-checklist": "The old checklist said to run gofmt and go test before sending Rust changes for review. That entry was copied from the Go repository and has been removed."
+  },
+  "queries": [
+    {"expected": "quiet-cafes", "text": "Where should we go for a quiet coffee?"},
+    {"expected": "lancedb-layout", "text": "How did we decide to persist memories and their vectors together?"},
+    {"expected": "train-seats", "text": "Which seat should I choose on the Edinburgh train to avoid motion sickness?"},
+    {"expected": "backup-rotation", "text": "How long should the database snapshots be retained?"},
+    {"expected": "plant-watering", "text": "How can I tell when the herb in the kitchen needs watering?"},
+    {"expected": "pull-request", "text": "Which checks should I run before sending Rust changes for review?"}
+  ]
+}

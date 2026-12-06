@@ -1,0 +1,4 @@
+[env]
+ORT_LIB_LOCATION = { value = ".assets/onnxruntime", relative = true }
+PROTOC = { value = ".assets/protoc/bin/protoc", relative = true }
+PROTOC_INCLUDE = { value = ".assets/protoc/include", relative = true }

@@ -1,0 +1,47 @@
+# Forgetmenot
+
+Forgetmenot saves short notes in a local LanceDB database and retrieves them by meaning. The Rust release executable contains both models, both tokenizers, and the CPU ONNX Runtime.
+
+BGE small English v1.5 produces the 384-dimensional embeddings. Hindsight's hs-rerank-1 scores query and note pairs when reranking is requested. [BGE model](https://huggingface.co/BAAI/bge-small-en-v1.5) · [Reranker model](https://huggingface.co/hindsight-ai/hs-rerank-1)
+
+## Build on Apple Silicon
+
+Run these commands from the repository in a native arm64 terminal. The build needs Xcode Command Line Tools, Python 3, curl, and rustup. The repository pins Rust 1.95.0. If the command line tools are missing, install them with `xcode-select --install`. [Install rustup](https://rustup.rs/)
+
+```sh
+uname -m                                 # arm64
+python3 scripts/setup.py
+cargo fetch --locked
+cargo build --release --locked --offline --jobs 2
+```
+
+Setup downloads and verifies the pinned models, static ONNX Runtime archive, and Protocol Buffers compiler. The first build compiles LanceDB and its dependencies from source. The two-job limit helps keep memory use manageable on a MacBook. Run the same commands on Linux x86-64 with a C/C++ toolchain and pkg-config.
+
+## Remember and recall
+
+```sh
+target/release/forgetmenot --db ./memories remember \
+  "The user doesn't like busy cafes, we should only recommend quite ones"
+target/release/forgetmenot --db ./memories recall \
+  "Where should we go for a quiet coffee?"
+target/release/forgetmenot --db ./memories recall --rerank \
+  "Where should we go for a quiet coffee?"
+```
+
+`remember` prints the persisted UUID. It preserves the original text, including spaces and newlines. Notes must have at least one non-whitespace character and fit within 512 BGE tokens, including special tokens. Queries have the same limit, which also includes the BGE retrieval instruction.
+
+`recall` returns up to five matches as JSON. Lower cosine distance means a closer match. `--rerank` orders the same pool of up to 20 candidates by descending relevance logit and adds `rerank_score` to each match. The database path defaults to `./memories`.
+
+Copy `target/release/forgetmenot` to a compatible machine of the same OS and architecture. The executable needs a writable location for the database.
+
+## Verify the release
+
+```sh
+scripts/verify-offline.sh
+```
+
+The check copies the executable into a temporary workspace with a fresh home directory. It runs the model checks, verifies persistence between separate CLI processes, tests the token boundary, and prints rankings, latency, and peak RSS for the 24-note fixture. On Apple Silicon it blocks networking using macOS Sandbox. On Linux it uses a Docker container with networking disabled and no model cache or inference runtime. Docker may pull the test image before starting the offline check.
+
+The GitHub Actions workflow runs these commands on native Linux x86-64 and macOS arm64 runners. [POC release workflow](.github/workflows/poc.yml)
+
+The Linux run recorded retrieval ranks, startup time, latency, and peak memory. [POC results](docs/poc-results.md)

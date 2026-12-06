@@ -1,0 +1,32 @@
+name: POC release
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Fetch pinned build inputs
+        run: |
+          python3 scripts/setup.py
+          cargo fetch --locked
+      - name: Build native release
+        run: cargo build --release --locked --offline --jobs 2
+      - name: Verify the standalone binary offline
+        shell: bash
+        run: |
+          set -o pipefail
+          printf '### %s %s\n\n```json\n' "$(uname -s)" "$(uname -m)" >> "$GITHUB_STEP_SUMMARY"
+          scripts/verify-offline.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          printf '```\n' >> "$GITHUB_STEP_SUMMARY"
