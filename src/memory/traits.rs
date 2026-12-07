@@ -3,7 +3,7 @@
 
 use anyhow::Result;
 
-use super::{Embedding, Match, ModelId, NewNote, StoredNote};
+use super::{Embedding, Match, ModelId, NewNote, Note, SourceCount, StoredNote};
 
 /// Turns text into vectors that are comparable by cosine distance.
 pub trait Embedder {
@@ -29,6 +29,14 @@ pub trait NoteStore {
 
     /// Deletes the note with this ID and returns how many it removed, 0 or 1.
     async fn forget_id(&self, id: &str) -> Result<u64>;
+
+    /// Returns up to `limit` notes, newest first. With a source, the result
+    /// only includes notes saved with that source. Any model may have embedded them.
+    async fn list(&self, source: Option<&str>, limit: usize) -> Result<Vec<Note>>;
+
+    /// Returns each distinct source with its note count, sorted by source.
+    /// Notes with no source are not counted.
+    async fn sources(&self) -> Result<Vec<SourceCount>>;
 
     /// Returns every note that the model embedded, oldest first.
     async fn all(&self, model: &ModelId) -> Result<Vec<StoredNote>>;

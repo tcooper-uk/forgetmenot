@@ -51,6 +51,24 @@ pub struct StoredNote {
     pub vector: Vec<f32>,
 }
 
+/// A saved note without its embedding.
+#[derive(Serialize)]
+pub struct Note {
+    pub id: String,
+    pub text: String,
+    pub created_at: DateTime<Utc>,
+    /// The caller's identifier for the text that this note came from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+}
+
+/// A source and the number of notes saved with it.
+#[derive(Serialize)]
+pub struct SourceCount {
+    pub source: String,
+    pub notes: u64,
+}
+
 /// A note that a search returned.
 #[derive(Serialize)]
 pub struct Match {

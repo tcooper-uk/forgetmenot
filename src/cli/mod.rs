@@ -16,6 +16,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 
 const DISPLAY_LIMIT: usize = 5;
+const LIST_LIMIT: usize = 20;
 
 #[derive(Parser)]
 #[command(name = "fmn", version, about)]
@@ -44,6 +45,18 @@ enum Command {
         /// Delete the note with this ID.
         #[arg(long, value_parser = non_blank)]
         id: Option<String>,
+    },
+    /// List saved notes, newest first, or list the distinct sources.
+    List {
+        /// Only list notes saved with this source.
+        #[arg(long, value_parser = non_blank, conflicts_with = "sources")]
+        source: Option<String>,
+        /// The most notes to list.
+        #[arg(long, default_value_t = LIST_LIMIT, conflicts_with = "sources")]
+        limit: usize,
+        /// List each distinct source with its note count instead of notes.
+        #[arg(long)]
+        sources: bool,
     },
     /// Find up to five notes related to the query.
     Recall {
@@ -102,6 +115,18 @@ pub async fn run() -> Result<()> {
                 (None, None) => unreachable!("clap requires a target"),
             };
             writeln!(io::stdout().lock(), "{removed}")?;
+        }
+        Command::List {
+            source,
+            limit,
+            sources,
+        } => {
+            // Listing needs no model, so skip loading BGE.
+            if sources {
+                print_json(&store.sources().await?)?;
+            } else {
+                print_json(&store.list(source.as_deref(), limit).await?)?;
+            }
         }
         Command::Recall { rerank, query } => {
             let mut matches = recall(&Memory::new(Bge::load()?, store), &query, rerank).await?;

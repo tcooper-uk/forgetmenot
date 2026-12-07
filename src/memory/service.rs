@@ -156,7 +156,7 @@ fn nearest_links(vectors: &[&[f32]]) -> Vec<Edge> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::memory::{ModelId, StoredNote};
+    use crate::memory::{ModelId, Note, SourceCount, StoredNote};
 
     struct FixedStore(Vec<Vec<f32>>);
 
@@ -174,6 +174,14 @@ mod tests {
         }
 
         async fn forget_id(&self, _: &str) -> Result<u64> {
+            unreachable!()
+        }
+
+        async fn list(&self, _: Option<&str>, _: usize) -> Result<Vec<Note>> {
+            unreachable!()
+        }
+
+        async fn sources(&self) -> Result<Vec<SourceCount>> {
             unreachable!()
         }
 

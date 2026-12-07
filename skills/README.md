@@ -9,7 +9,7 @@ These skills teach a coding agent when and how to use the Forgetmenot memory too
 | [`forgetmenot-forget`](forgetmenot-forget/SKILL.md) | Delete or replace wrong and old notes. |
 | [`forgetmenot-handoff`](forgetmenot-handoff/SKILL.md) | Save and read the state of a task between sessions. |
 
-The skills use the `recall`, `remember`, and `forget` tools of the `fmn mcp` server. If the agent has no MCP connection, the skills tell it to run the `fmn` command instead. See the [MCP section](../README.md#mcp) of the main README to connect the server.
+The skills use the `recall`, `remember`, `list`, and `forget` tools of the `fmn mcp` server. If the agent has no MCP connection, the skills tell it to run the `fmn` command instead. See the [MCP section](../README.md#mcp) of the main README to connect the server.
 
 ## Install
 

@@ -1,6 +1,6 @@
 //! A note store that keeps notes in an embedded LanceDB database.
 
-use std::{path::PathBuf, sync::Arc};
+use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
 use anyhow::{Context, Result, bail, ensure};
 use arrow_array::{
@@ -16,7 +16,7 @@ use lancedb::{
     table::{OptimizeAction, OptimizeOptions},
 };
 
-use crate::memory::{Embedding, Match, ModelId, NewNote, NoteStore, StoredNote};
+use crate::memory::{Embedding, Match, ModelId, NewNote, Note, NoteStore, SourceCount, StoredNote};
 
 const TABLE: &str = "notes";
 const VECTOR: &str = "vector";
@@ -149,6 +149,76 @@ impl NoteStore for LanceStore {
             .await
             .context("delete note by ID")?;
         Ok(result.num_deleted_rows)
+    }
+
+    async fn list(&self, source: Option<&str>, limit: usize) -> Result<Vec<Note>> {
+        let Some(table) = self.open_notes().await? else {
+            return Ok(Vec::new());
+        };
+        let mut query =
+            table
+                .query()
+                .select(Select::columns(&["id", "text", "created_at", SOURCE]));
+        if let Some(source) = source {
+            query = query.only_if(format!("{SOURCE} = '{}'", sql_escape(source)));
+        }
+        let mut batches = query.execute().await.context("read notes")?;
+
+        let mut notes = Vec::new();
+        while let Some(batch) = batches.try_next().await? {
+            let ids = column::<StringArray>(&batch, "id")?;
+            let texts = column::<StringArray>(&batch, "text")?;
+            let timestamps = column::<TimestampMicrosecondArray>(&batch, "created_at")?;
+            let sources = batch
+                .column_by_name(SOURCE)
+                .and_then(|array| array.as_any().downcast_ref::<StringArray>())
+                .context("missing source column")?;
+            for index in 0..batch.num_rows() {
+                notes.push(Note {
+                    id: ids.value(index).to_owned(),
+                    text: texts.value(index).to_owned(),
+                    created_at: DateTime::from_timestamp_micros(timestamps.value(index))
+                        .context("invalid note creation time")?,
+                    source: sources
+                        .is_valid(index)
+                        .then(|| sources.value(index).to_owned()),
+                });
+            }
+        }
+
+        notes.sort_by(|left, right| {
+            right
+                .created_at
+                .cmp(&left.created_at)
+                .then_with(|| left.id.cmp(&right.id))
+        });
+        notes.truncate(limit);
+        Ok(notes)
+    }
+
+    async fn sources(&self) -> Result<Vec<SourceCount>> {
+        let Some(table) = self.open_notes().await? else {
+            return Ok(Vec::new());
+        };
+        let mut batches = table
+            .query()
+            .only_if(format!("{SOURCE} IS NOT NULL"))
+            .select(Select::columns(&[SOURCE]))
+            .execute()
+            .await
+            .context("read note sources")?;
+
+        let mut counts = BTreeMap::<String, u64>::new();
+        while let Some(batch) = batches.try_next().await? {
+            let sources = column::<StringArray>(&batch, SOURCE)?;
+            for index in 0..batch.num_rows() {
+                *counts.entry(sources.value(index).to_owned()).or_default() += 1;
+            }
+        }
+        Ok(counts
+            .into_iter()
+            .map(|(source, notes)| SourceCount { source, notes })
+            .collect())
     }
 
     async fn all(&self, model: &ModelId) -> Result<Vec<StoredNote>> {

@@ -192,6 +192,63 @@ fn notes_keep_a_source_that_forget_removes() {
 }
 
 #[test]
+fn list_shows_notes_and_sources_without_a_search() {
+    let work = Workspace::new();
+    let db = work.db("list");
+    let path = db.to_str().unwrap();
+    let list = |args: &[&str]| -> Vec<Value> {
+        let mut command = vec!["--db", path, "list"];
+        command.extend(args);
+        serde_json::from_str(&work.ok(&command)).unwrap()
+    };
+    assert!(list(&[]).is_empty());
+    assert!(!db.exists(), "list created a database");
+
+    let remember = |text: &str, source: &str| {
+        work.ok(&["--db", path, "remember", "--source", source, "--", text])
+            .trim()
+            .to_owned()
+    };
+    let first = remember("Snapshot retention is 30 days.", "doc-b");
+    let second = remember("Backups run at 02:00 UTC.", "doc-a");
+    let third = remember("Backups are encrypted.", "doc-a");
+    let plain = work.remember(&db, "Snapshots are small.");
+
+    let rows = list(&[]);
+    assert_eq!(
+        ids(&rows),
+        [
+            plain.as_str(),
+            third.as_str(),
+            second.as_str(),
+            first.as_str()
+        ]
+    );
+    assert!(rows[0].get("source").is_none(), "list invented a source");
+    assert_eq!(rows[3]["source"], "doc-b");
+    assert_eq!(
+        ids(&list(&["--limit", "2"])),
+        [plain.as_str(), third.as_str()]
+    );
+    assert_eq!(
+        ids(&list(&["--source", "doc-a"])),
+        [third.as_str(), second.as_str()]
+    );
+    assert!(list(&["--source", "none"]).is_empty());
+
+    let sources = list(&["--sources"]);
+    assert_eq!(
+        sources,
+        [
+            serde_json::json!({"source": "doc-a", "notes": 2}),
+            serde_json::json!({"source": "doc-b", "notes": 1}),
+        ]
+    );
+    let error = work.fails(&["--db", path, "list", "--sources", "--source", "doc-a"]);
+    assert!(error.contains("cannot be used with"), "{error}");
+}
+
+#[test]
 fn forget_removes_one_note_by_id() {
     let work = Workspace::new();
     let db = work.db("by-id");
@@ -490,7 +547,7 @@ fn mcp_saves_finds_and_forgets_notes() {
         post(serde_json::json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
     assert_eq!(status, 202);
     let (_, reply) = post(serde_json::json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}));
-    assert_eq!(reply["result"]["tools"].as_array().unwrap().len(), 3);
+    assert_eq!(reply["result"]["tools"].as_array().unwrap().len(), 4);
 
     let result = call(
         3,
@@ -507,6 +564,19 @@ fn mcp_saves_finds_and_forgets_notes() {
     assert_eq!(rows[0]["source"], "s1");
 
     let result = call(5, "remember", serde_json::json!({"note": "  "}));
+    assert_eq!(result["isError"], true);
+
+    let result = call(11, "list", serde_json::json!({"source": "s1"}));
+    let rows: Vec<Value> =
+        serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(ids(&rows), [id.as_str()]);
+    let result = call(12, "list", serde_json::json!({"sources": true}));
+    let rows: Vec<Value> =
+        serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(rows, [serde_json::json!({"source": "s1", "notes": 1})]);
+    let result = call(13, "list", serde_json::json!({"sources": true, "limit": 1}));
+    assert_eq!(result["isError"], true);
+    let result = call(14, "list", serde_json::json!({"limit": "x"}));
     assert_eq!(result["isError"], true);
 
     let result = call(6, "forget", serde_json::json!({"source": "s1"}));
