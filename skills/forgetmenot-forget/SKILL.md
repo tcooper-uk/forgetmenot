@@ -16,7 +16,7 @@ Give exactly one of `id` or `source`. The tool returns how many notes it removed
 
 ## Steps to delete one note
 
-1. Run `recall` to find the note. Read its `text` and `id`.
+1. Run `recall` to find the note. Read its `text` and `id`. To see notes without a search, use `list`. Use `list` with `source` to see the notes of one source. Use `list` with `sources` set to see all sources.
 2. Check that the text is the note you mean to remove. Do not delete a note only because it is a close match.
 3. Use the `forget` tool of the `forgetmenot` MCP server with `id`. If the tools are not available, run `fmn forget --id <id>`.
 4. Check that the count is 1. If it is 0, the ID is wrong or the note is already gone.

@@ -13,7 +13,7 @@ use tokio::{
     time::timeout,
 };
 
-use super::DISPLAY_LIMIT;
+use super::{DISPLAY_LIMIT, LIST_LIMIT};
 use crate::{
     memory::{self, Memory, NoteStore},
     models::{Bge, GteRerank},
@@ -198,6 +198,7 @@ impl Server {
             "remember" => self.remember(arguments).await,
             "recall" => self.recall(arguments).await,
             "forget" => self.forget(arguments).await,
+            "list" => self.list(arguments).await,
             other => Err(anyhow::anyhow!("unknown tool: {other}")),
         };
         match outcome {
@@ -234,6 +235,26 @@ impl Server {
         }
         matches.truncate(DISPLAY_LIMIT);
         Ok(serde_json::to_string_pretty(&matches)?)
+    }
+
+    async fn list(&self, arguments: &Value) -> Result<String> {
+        let store = LanceStore::new(&self.db);
+        if arguments["sources"].as_bool().unwrap_or(false) {
+            anyhow::ensure!(
+                arguments["source"].is_null() && arguments["limit"].is_null(),
+                "sources cannot be used with source or limit"
+            );
+            return Ok(serde_json::to_string_pretty(&store.sources().await?)?);
+        }
+        let limit = match &arguments["limit"] {
+            Value::Null => LIST_LIMIT,
+            value => value
+                .as_u64()
+                .and_then(|limit| usize::try_from(limit).ok())
+                .ok_or_else(|| anyhow::anyhow!("limit must be a non-negative integer"))?,
+        };
+        let notes = store.list(optional(arguments, "source")?, limit).await?;
+        Ok(serde_json::to_string_pretty(&notes)?)
     }
 
     async fn forget(&self, arguments: &Value) -> Result<String> {
@@ -302,6 +323,18 @@ fn tools() -> Value {
                     "rerank": {"type": "boolean", "description": "Optional. Rerank the nearest 20 candidates. This is slower. The default is false."}
                 },
                 "required": ["query"]
+            }
+        },
+        {
+            "name": "list",
+            "description": "List saved notes, newest first, without a search. Returns JSON with the ID, text, time, and source of each note. Use it to find the ID of a note to forget. With sources set, returns each distinct source and how many notes it has.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "source": {"type": "string", "description": "Optional. Only list notes saved with this source."},
+                    "limit": {"type": "integer", "description": "Optional. The most notes to list. The default is 20."},
+                    "sources": {"type": "boolean", "description": "Optional. List each distinct source with its note count instead of notes. Do not use it with source or limit."}
+                }
             }
         },
         {

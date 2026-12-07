@@ -59,6 +59,8 @@ Notes are stored in `./memories` by default. Use `--db <path>` to choose another
 | `fmn remember --source <id> <note>` | Save a note with the ID of the text it came from. `recall` returns the `source`. |
 | `fmn forget --source <id>` | Delete every note with that source and print how many it removed. |
 | `fmn forget --id <id>` | Delete the note with that ID and print how many it removed (0 or 1). |
+| `fmn list [--source <id>] [--limit 20]` | Print saved notes as JSON, newest first. It runs no search and loads no model. |
+| `fmn list --sources` | Print each distinct source with its note count as JSON, sorted by source. |
 | `fmn recall <query>` | Print up to five matching notes as JSON. |
 | `fmn recall --rerank <query>` | Rerank the nearest 20 candidates before printing. |
 | `fmn visualise [--port 8765]` | Serve a map of the notes at `http://127.0.0.1:8765`. |
@@ -67,7 +69,7 @@ Notes are stored in `./memories` by default. Use `--db <path>` to choose another
 
 ### MCP
 
-`fmn mcp` is a Model Context Protocol server. It uses the Streamable HTTP transport: each `POST` to `/mcp` carries one JSON-RPC message and gets a JSON reply. It gives agents three tools: `remember`, `recall`, and `forget`. They work like the commands of the same names. Start the server, then add it to your agent. Use `--db` with an absolute path, because the default `./memories` depends on the directory where you start the server. For Claude Code, run:
+`fmn mcp` is a Model Context Protocol server. It uses the Streamable HTTP transport: each `POST` to `/mcp` carries one JSON-RPC message and gets a JSON reply. It gives agents four tools: `remember`, `recall`, `list`, and `forget`. They work like the commands of the same names. Start the server, then add it to your agent. Use `--db` with an absolute path, because the default `./memories` depends on the directory where you start the server. For Claude Code, run:
 
 ```sh
 fmn --db /path/to/memories mcp

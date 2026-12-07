@@ -8,4 +8,4 @@ mod types;
 pub use projection::Projection;
 pub use service::{Memory, rerank};
 pub use traits::{Embedder, NoteStore, Reranker};
-pub use types::{Embedding, Match, ModelId, NewNote, StoredNote, l2_norm};
+pub use types::{Embedding, Match, ModelId, NewNote, Note, SourceCount, StoredNote, l2_norm};
