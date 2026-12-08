@@ -25,6 +25,19 @@ It is one executable, `fmn`. Both models, their tokenizers, and the ONNX Runtime
 - **JSON output.** `recall` prints JSON, so scripts and coding agents can use it directly.
 - **Visual map.** `visualise` serves a local page that plots your notes by similarity or by time.
 
+## Install
+
+On macOS (Apple Silicon) or Linux (x86-64), install with [Homebrew](https://brew.sh/):
+
+```sh
+brew tap tcooper-uk/tap
+brew install forgetmenot
+```
+
+`brew tap` adds the [tcooper-uk/homebrew-tap](https://github.com/tcooper-uk/homebrew-tap) repository. This tap is not part of Homebrew itself. Read its [formula](https://github.com/tcooper-uk/homebrew-tap/blob/main/Formula/forgetmenot.rb) before you install it. Run `brew upgrade forgetmenot` to update later.
+
+You can also [build from source](#build-from-source).
+
 ## Quick start
 
 ```sh
