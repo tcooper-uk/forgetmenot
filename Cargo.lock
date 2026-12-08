@@ -2109,6 +2109,7 @@ dependencies = [
  "candle-transformers",
  "chrono",
  "clap",
+ "dirs",
  "futures",
  "lancedb",
  "ort",

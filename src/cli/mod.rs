@@ -12,7 +12,7 @@ use crate::{
     models::{Bge, GteRerank},
     storage::LanceStore,
 };
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 
 const DISPLAY_LIMIT: usize = 5;
@@ -22,8 +22,9 @@ const LIST_LIMIT: usize = 20;
 #[command(name = "fmn", version, about)]
 struct Cli {
     /// Local directory for the embedded LanceDB store.
-    #[arg(long, global = true, default_value = "./memories")]
-    db: PathBuf,
+    /// [default: forgetmenot/memories in the user data directory]
+    #[arg(long, global = true, env = "FMN_DB")]
+    db: Option<PathBuf>,
     #[command(subcommand)]
     command: Command,
 }
@@ -80,6 +81,8 @@ enum Command {
         #[arg(long)]
         stdio: bool,
     },
+    /// Print the database directory that the other commands use.
+    Path,
     #[command(hide = true)]
     ModelCheck,
     #[command(hide = true)]
@@ -90,16 +93,30 @@ enum Command {
     },
 }
 
+/// The store location when `--db` and `FMN_DB` are not set.
+fn default_db() -> Result<PathBuf> {
+    let data = dirs::data_dir().context("find the user data directory. Use --db to choose one")?;
+    Ok(data.join("forgetmenot").join("memories"))
+}
+
 pub async fn run() -> Result<()> {
     let cli = Cli::parse();
+    let db = match cli.db {
+        Some(db) => db,
+        None => default_db()?,
+    };
+    if let Command::Path = cli.command {
+        writeln!(io::stdout().lock(), "{}", db.display())?;
+        return Ok(());
+    }
     if let Command::Mcp { port, stdio } = cli.command {
         return if stdio {
-            mcp::stdio(cli.db).await
+            mcp::stdio(db).await
         } else {
-            mcp::run(cli.db, port).await
+            mcp::run(db, port).await
         };
     }
-    let store = LanceStore::new(cli.db);
+    let store = LanceStore::new(db);
     match cli.command {
         Command::Remember { source, note } => {
             let id = Memory::new(Bge::load()?, store)
@@ -134,7 +151,7 @@ pub async fn run() -> Result<()> {
             print_json(&matches)?;
         }
         Command::Visualise { port } => serve::run(Memory::new(Bge::load()?, store), port).await?,
-        Command::Mcp { .. } => unreachable!("handled before the store opens"),
+        Command::Path | Command::Mcp { .. } => unreachable!("handled before the store opens"),
         Command::ModelCheck => print_json(&check::run(Bge::load()?, GteRerank::load)?)?,
         Command::Candidates { rerank, query } => {
             let memory = Memory::new(Bge::load()?, store);

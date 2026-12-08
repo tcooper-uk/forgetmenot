@@ -122,6 +122,44 @@ fn recall_does_not_create_a_database() {
 }
 
 #[test]
+fn the_default_database_is_in_the_user_data_directory() {
+    let work = Workspace::new();
+    let id = work.ok(&["remember", "--", "The user likes quiet cafes"]);
+    let id = id.trim();
+    assert!(!work.0.join("memories").exists());
+
+    let data = if cfg!(target_os = "macos") {
+        work.0.join("home/Library/Application Support")
+    } else {
+        work.0.join("home/.local/share")
+    };
+    assert!(data.join("forgetmenot/memories").is_dir());
+
+    let rows: Vec<Value> = serde_json::from_str(&work.ok(&["recall", "--", QUERY])).unwrap();
+    assert_eq!(ids(&rows), [id]);
+}
+
+#[test]
+fn path_prints_the_database_directory() {
+    let work = Workspace::new();
+    let default = work.ok(&["path"]);
+    assert!(
+        default.trim().ends_with("forgetmenot/memories"),
+        "{default}"
+    );
+    assert!(
+        default
+            .trim()
+            .starts_with(work.0.join("home").to_str().unwrap())
+    );
+    assert!(!Path::new(default.trim()).exists());
+
+    let db = work.db("elsewhere");
+    let chosen = work.ok(&["--db", db.to_str().unwrap(), "path"]);
+    assert_eq!(chosen.trim(), db.to_str().unwrap());
+}
+
+#[test]
 fn invalid_notes_are_rejected_and_change_nothing() {
     let work = Workspace::new();
     let db = work.db("notes with spaces");

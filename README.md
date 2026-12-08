@@ -38,6 +38,19 @@ brew install forgetmenot
 
 You can also [build from source](#build-from-source).
 
+## Uninstall
+
+```sh
+brew uninstall forgetmenot
+brew untap tcooper-uk/tap
+```
+
+Your notes stay on disk. To find them, run `fmn path`. It prints the database folder, and it respects `--db` and `FMN_DB`. To delete the notes as well, run this before you uninstall:
+
+```sh
+rm -rf "$(fmn path)"
+```
+
 ## Quick start
 
 ```sh
@@ -62,7 +75,7 @@ Lower `cosine_distance` means a closer match. With `--rerank`, each match also h
 
 A source is an ID that you choose, such as a note ID or a URL. `fmn` stores it as given and does not embed it. Several notes can share one source. A match has a `source` key only when the note has a source. Use `fmn forget --source <id>` before you save new facts for a text that changed. The source column has a BTree index.
 
-Notes are stored in `./memories` by default. Use `--db <path>` to choose another directory.
+Notes are stored in the `forgetmenot/memories` folder of your user data directory by default. That is `~/Library/Application Support` on macOS and `~/.local/share` on Linux (or `$XDG_DATA_HOME`). Run `fmn path` to print the folder. Use `--db <path>` or set `FMN_DB` to choose another directory. Notes from older versions are in `./memories`. Move that folder to the new location, or keep using it with `--db ./memories`.
 
 ## Usage
 
@@ -82,17 +95,17 @@ Notes are stored in `./memories` by default. Use `--db <path>` to choose another
 
 ### MCP
 
-`fmn mcp` is a Model Context Protocol server. It uses the Streamable HTTP transport: each `POST` to `/mcp` carries one JSON-RPC message and gets a JSON reply. It gives agents four tools: `remember`, `recall`, `list`, and `forget`. They work like the commands of the same names. Start the server, then add it to your agent. Use `--db` with an absolute path, because the default `./memories` depends on the directory where you start the server. For Claude Code, run:
+`fmn mcp` is a Model Context Protocol server. It uses the Streamable HTTP transport: each `POST` to `/mcp` carries one JSON-RPC message and gets a JSON reply. It gives agents four tools: `remember`, `recall`, `list`, and `forget`. They work like the commands of the same names. Start the server, then add it to your agent. The server uses the default database location, so it finds the same notes as the command line. For Claude Code, run:
 
 ```sh
-fmn --db /path/to/memories mcp
+fmn mcp
 claude mcp add --transport http forgetmenot http://127.0.0.1:8766/mcp
 ```
 
 To let the agent start the program instead, use stdio. The agent owns the process, and each agent gets its own models:
 
 ```sh
-claude mcp add forgetmenot -- /path/to/fmn --db /path/to/memories mcp --stdio
+claude mcp add forgetmenot -- fmn mcp --stdio
 ```
 
 The HTTP server listens on `127.0.0.1` only. It refuses requests that carry an `Origin` header or a `Host` header for another name. It handles one request at a time and loads the models on first use.
