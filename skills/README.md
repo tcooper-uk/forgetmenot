@@ -9,26 +9,21 @@ These skills teach a coding agent when and how to use the Forgetmenot memory too
 | [`forgetmenot-forget`](forgetmenot-forget/SKILL.md) | Delete or replace wrong and old notes. |
 | [`forgetmenot-handoff`](forgetmenot-handoff/SKILL.md) | Save and read the state of a task between sessions. |
 
-The skills use the `recall`, `remember`, `list`, and `forget` tools of the `fmn mcp` server. If the agent has no MCP connection, the skills tell it to run the `fmn` command instead. See the [MCP section](../README.md#mcp) of the main README to connect the server.
+The skills use the note tools of the `fmn mcp` server and the document tools when they are enabled. The CLI provides the same operations for agents without an MCP connection. See the [MCP setup](../README.md#mcp).
+
+To save an FMN-owned document and make it searchable, use `document_create` followed by `document_publish` with one or more notes. To add an independent note that points to an existing document, pass its URI as `source` in `remember`. [Agent examples](forgetmenot-remember/SKILL.md)
 
 ## Install
 
-Copy or link the folders into the skills directory that your agent reads.
-
-| Scope | Claude Code |
-| --- | --- |
-| One project | `.claude/skills/` in the project |
-| All projects | `~/.claude/skills/` |
+Keep the shared copies in `~/.agents/skills/`. Claude Code reads them through directory symlinks in `~/.claude/skills/`. Run this from the repository root after checking out the version you want to install.
 
 ```sh
-# one project
-mkdir -p .claude/skills
-cp -R /path/to/forgetmenot/skills/forgetmenot-* .claude/skills/
-
-# all projects (a link keeps the skills up to date)
-mkdir -p ~/.claude/skills
-for s in /path/to/forgetmenot/skills/forgetmenot-*; do ln -s "$s" ~/.claude/skills/; done
+./skills/update.sh
 ```
+
+Run the same command after an upgrade to refresh the four Forgetmenot skills and their links. If a matching path under `~/.claude/skills/` is a regular file or directory, move it aside so the script can put the symlink there.
+
+For a project-specific Claude Code setup, link the installed skill directories into that project's `.claude/skills/`.
 
 Other agents that support Agent Skills read the same folders from their own skills directory. For an agent with no skill support, copy the body of each `SKILL.md` into its instruction file, such as `AGENTS.md`.
 

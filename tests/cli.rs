@@ -311,6 +311,171 @@ fn forget_removes_one_note_by_id() {
 }
 
 #[test]
+fn scoped_notes_can_be_recalled_edited_and_forgotten() {
+    let work = Workspace::new();
+    let db = work.db("scoped");
+    let path = db.to_str().unwrap();
+    let run = |args: &[&str]| {
+        let mut command = vec!["--db", path];
+        command.extend(args);
+        work.ok(&command)
+    };
+    let source = "https://example.org/plan.md";
+    let project = run(&[
+        "remember",
+        "--project",
+        "straddle",
+        "--kind",
+        "decision",
+        "--work-item",
+        "ticket-007",
+        "--source",
+        source,
+        "Keep backup snapshots for 30 days.",
+    ]);
+    let other = run(&[
+        "remember",
+        "--project",
+        "other",
+        "--source",
+        source,
+        "Keep backup snapshots for 30 days.",
+    ]);
+    let global = run(&[
+        "remember",
+        "--global",
+        "--kind",
+        "preference",
+        "Use clear commit messages for backups.",
+    ]);
+    let legacy = work.remember(&db, "A backup note from an earlier session.");
+    let rows: Vec<Value> = serde_json::from_str(&run(&[
+        "recall",
+        "--project",
+        "straddle",
+        "--include-global",
+        "What are the backup settings?",
+    ]))
+    .unwrap();
+    assert_eq!(
+        ids(&rows).into_iter().collect::<HashSet<_>>(),
+        HashSet::from([project.trim(), global.trim()])
+    );
+    let rows: Vec<Value> = serde_json::from_str(&run(&[
+        "list",
+        "--work-item",
+        "ticket-007",
+        "--kind",
+        "decision",
+    ]))
+    .unwrap();
+    assert_eq!(ids(&rows), [project.trim()]);
+    assert_eq!(
+        rows[0]["scope"],
+        serde_json::json!({"type": "project", "id": "straddle"})
+    );
+    assert_eq!(rows[0]["source"], source);
+    assert_eq!(
+        run(&["forget", "--source", source, "--project", "straddle"]).trim(),
+        "1"
+    );
+    assert_eq!(
+        run(&["edit", &legacy, "--project", "straddle", "--source", source]).trim(),
+        "1"
+    );
+    assert_eq!(run(&["edit", &legacy, "--clear", "source"]).trim(), "1");
+    let rows: Vec<Value> = serde_json::from_str(&run(&["list", "--project", "straddle"])).unwrap();
+    assert_eq!(ids(&rows), [legacy.as_str()]);
+    assert!(rows[0].get("source").is_none());
+    let rows: Vec<Value> = serde_json::from_str(&run(&["list", "--source", source])).unwrap();
+    assert_eq!(ids(&rows), [other.trim()]);
+    assert!(!work.db("scoped.documents").exists());
+}
+
+#[test]
+fn document_delete_checks_every_scope_and_removes_all_revisions() {
+    let work = Workspace::new();
+    let db = work.db("notes");
+    let path = db.to_str().unwrap();
+    let run = |args: &[&str]| {
+        let mut command = vec!["--db", path];
+        command.extend(args);
+        work.ok(&command)
+    };
+    fs::write(work.db("workflow.md"), "# First revision").unwrap();
+    let doc: Value = serde_json::from_str(&run(&[
+        "document",
+        "create",
+        "--title",
+        "Workflow",
+        "--global",
+        "workflow.md",
+    ]))
+    .unwrap();
+    let uri = doc["uri"].as_str().unwrap();
+    fs::write(work.db("workflow.md"), "# Second revision").unwrap();
+    run(&["document", "update", uri, "--revision", "1", "workflow.md"]);
+    let other: Value = serde_json::from_str(&run(&[
+        "document",
+        "create",
+        "--title",
+        "Another workflow",
+        "--global",
+        "workflow.md",
+    ]))
+    .unwrap();
+
+    run(&[
+        "remember",
+        "--global",
+        "--source",
+        uri,
+        "A global note about the document.",
+    ]);
+    let alias = format!(
+        "fmn://document/{}",
+        doc["id"].as_str().unwrap().to_uppercase()
+    );
+    let note = run(&[
+        "remember",
+        "--project",
+        "straddle",
+        "--source",
+        &alias,
+        "A project note about the same document.",
+    ]);
+    assert_eq!(run(&["forget", "--global", "--source", uri]).trim(), "1");
+    assert!(
+        work.fails(&["--db", path, "document", "delete", uri])
+            .contains("document still has linked notes")
+    );
+    assert_eq!(run(&["forget", "--id", note.trim()]).trim(), "1");
+    run(&["document", "read", uri]);
+    assert_eq!(run(&["document", "delete", uri]).trim(), "1");
+    assert_eq!(
+        run(&["document", "delete", doc["id"].as_str().unwrap()]).trim(),
+        "0"
+    );
+    for revision in ["1", "2"] {
+        assert!(
+            work.fails(&[
+                "--db",
+                path,
+                "document",
+                "read",
+                uri,
+                "--revision",
+                revision
+            ])
+            .contains("document revision not found")
+        );
+    }
+    let remaining: Vec<Value> = serde_json::from_str(&run(&["document", "list"])).unwrap();
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0]["id"], other["id"]);
+}
+
+#[test]
 fn forget_does_not_create_a_database() {
     let work = Workspace::new();
     let db = work.db("missing");
@@ -585,7 +750,20 @@ fn mcp_saves_finds_and_forgets_notes() {
         post(serde_json::json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
     assert_eq!(status, 202);
     let (_, reply) = post(serde_json::json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}));
-    assert_eq!(reply["result"]["tools"].as_array().unwrap().len(), 4);
+    let names: HashSet<_> = reply["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap())
+        .collect();
+    assert!(names.is_superset(&HashSet::from([
+        "remember",
+        "recall",
+        "list",
+        "forget",
+        "edit",
+        "document_publish"
+    ])));
 
     let result = call(
         3,
@@ -675,7 +853,100 @@ fn mcp_stdio_answers_one_line_per_request() {
     );
     assert_eq!(reply["result"]["content"][0]["text"], "0");
 
-    drop(ask);
+    let mut tool = |name: &str, arguments: Value| {
+        let reply = ask(
+            serde_json::json!({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": name, "arguments": arguments}}),
+        );
+        let result = &reply["result"];
+        let text = result["content"][0]["text"].as_str().unwrap();
+        (
+            result["isError"].as_bool().unwrap_or(false),
+            text.to_owned(),
+        )
+    };
+    let documents_db = work.db("mcp-stdio.documents");
+    assert_eq!(
+        tool("document_list", serde_json::json!({})),
+        (false, "[]".into())
+    );
+    assert!(!documents_db.exists());
+    let (error, text) = tool(
+        "document_create",
+        serde_json::json!({"scope": {"type": "global"}, "title": "Backup workflow", "markdown": "# Backups\nRun them at midnight."}),
+    );
+    assert!(!error, "{text}");
+    let doc: Value = serde_json::from_str(&text).unwrap();
+    let uri = &doc["uri"];
+    assert!(documents_db.exists());
+    let publish = serde_json::json!({"id": uri, "revision": 1, "notes": [{"note": "Backups run at midnight.", "kind": "workflow"}]});
+    assert_eq!(
+        tool("document_publish", publish.clone()),
+        (false, "1".into())
+    );
+    assert_eq!(
+        tool("document_publish", publish.clone()),
+        (false, "1".into())
+    );
+    let (error, text) = tool(
+        "document_update",
+        serde_json::json!({"id": uri, "revision": 1, "markdown": "# Backups\nRun them at dawn."}),
+    );
+    assert!(!error, "{text}");
+    assert_eq!(serde_json::from_str::<Value>(&text).unwrap()["revision"], 2);
+    let failed = tool(
+        "document_publish",
+        serde_json::json!({"id": uri, "revision": 2, "notes": [{"note": ""}]}),
+    );
+    assert!(failed.0, "{failed:?}");
+    let (_, text) = tool("list", serde_json::json!({"source": uri}));
+    let rows: Vec<Value> = serde_json::from_str(&text).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["source_revision"], 1);
+    assert_eq!(
+        tool(
+            "document_publish",
+            serde_json::json!({"id": uri, "revision": 2, "notes": [{"note": "Backups run at dawn.", "kind": "workflow"}]})
+        ),
+        (false, "1".into())
+    );
+    assert!(tool("document_publish", publish).0);
+    let (_, text) = tool(
+        "document_read",
+        serde_json::json!({"id": uri, "revision": 1}),
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&text).unwrap()["markdown"],
+        "# Backups\nRun them at midnight."
+    );
+    let rows: Vec<Value> = serde_json::from_str(&work.ok(&[
+        "--db",
+        db.to_str().unwrap(),
+        "--no-documents",
+        "recall",
+        "--project",
+        "straddle",
+        "--include-global",
+        "When do backups run?",
+    ]))
+    .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["source_revision"], 2);
+
+    let blocked = tool("document_delete", serde_json::json!({"id": uri}));
+    assert!(blocked.0 && blocked.1.contains("document still has linked notes"));
+    assert_eq!(
+        tool("forget", serde_json::json!({"source": uri})),
+        (false, "1".into())
+    );
+    assert_eq!(
+        tool("document_delete", serde_json::json!({"id": uri})),
+        (false, "1".into())
+    );
+    assert!(tool("document_read", serde_json::json!({"id": uri})).0);
+    assert_eq!(
+        tool("document_delete", serde_json::json!({"id": uri})),
+        (false, "0".into())
+    );
     drop(stdin);
     assert!(child.wait().unwrap().success());
 }

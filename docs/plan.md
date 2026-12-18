@@ -9,6 +9,10 @@ Build an application that stores memories so people and applications can find an
 - **Coding agents.** Save context from a Claude or Codex session so a later session can pick up the work.
 - **Note-taking applications.** Store memories from a note-taking workflow and retrieve them when needed.
 
+## Scoped memory and sources
+
+The feature plan covers project and global notes, source links, optional FMN-owned documents, and upgrades for existing databases. [Scoped memory plan](scoped-memory-plan.md) · [Glossary](../GLOSSARY.md)
+
 ## Hindsight reference
 
 Forgetmenot will use [Hindsight](https://github.com/hindsightai/hindsight) as its starting reference. The local clone is at `/Users/tom/code/public/hindsight`.

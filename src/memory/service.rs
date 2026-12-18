@@ -5,7 +5,10 @@ use chrono::{DateTime, Utc};
 use serde::Serialize;
 use uuid::Uuid;
 
-use super::{Embedder, Embedding, Match, NewNote, NoteStore, Projection, Reranker, l2_norm};
+use super::{
+    Embedder, Embedding, Match, NewNote, NoteFilter, NoteMetadata, NoteStore, Projection, Reranker,
+    l2_norm,
+};
 
 /// The number of nearest notes that each note links to on the map.
 const LINKS_PER_NOTE: usize = 3;
@@ -25,24 +28,28 @@ impl<E: Embedder, S: NoteStore> Memory<E, S> {
     }
 
     /// Saves the note and returns its ID. The source says where the text came from.
-    pub async fn remember(&self, text: &str, source: Option<&str>) -> Result<String> {
-        let embedding = self.embedder.embed_note(text)?;
-        let id = Uuid::new_v4().to_string();
-        self.store
-            .add(NewNote {
-                id: id.clone(),
-                text: text.to_owned(),
-                created_at: Utc::now(),
-                source: source.map(str::to_owned),
-                embedding,
-            })
-            .await?;
+    pub async fn remember(&self, text: &str, metadata: NoteMetadata) -> Result<String> {
+        let note = self.prepare_note(text, metadata)?;
+        let id = note.id.clone();
+        self.store.add(note).await?;
         Ok(id)
     }
 
+    pub fn prepare_note(&self, text: &str, metadata: NoteMetadata) -> Result<NewNote> {
+        Ok(NewNote {
+            id: Uuid::new_v4().to_string(),
+            text: text.to_owned(),
+            created_at: Utc::now(),
+            metadata,
+            embedding: self.embedder.embed_note(text)?,
+        })
+    }
+
     /// Returns the nearest candidates, closest first.
-    pub async fn recall(&self, query: &str) -> Result<Vec<Match>> {
-        self.nearest(&self.embed_query(query)?).await
+    pub async fn recall(&self, query: &str, filter: &NoteFilter) -> Result<Vec<Match>> {
+        self.store
+            .nearest(&self.embed_query(query)?, filter, CANDIDATE_LIMIT)
+            .await
     }
 
     pub fn embed_query(&self, query: &str) -> Result<Embedding> {
@@ -51,7 +58,9 @@ impl<E: Embedder, S: NoteStore> Memory<E, S> {
 
     /// Returns the notes nearest to an embedding, closest first.
     pub async fn nearest(&self, query: &Embedding) -> Result<Vec<Match>> {
-        self.store.nearest(query, CANDIDATE_LIMIT).await
+        self.store
+            .nearest(query, &NoteFilter::default(), CANDIDATE_LIMIT)
+            .await
     }
 
     /// Places every note in a plane, with similar notes close together.
@@ -156,7 +165,7 @@ fn nearest_links(vectors: &[&[f32]]) -> Vec<Edge> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::memory::{ModelId, Note, SourceCount, StoredNote};
+    use crate::memory::{ModelId, Note, NoteEdit, Scope, SourceCount, StoredNote};
 
     struct FixedStore(Vec<Vec<f32>>);
 
@@ -165,11 +174,11 @@ mod tests {
             unreachable!()
         }
 
-        async fn nearest(&self, _: &Embedding, _: usize) -> Result<Vec<Match>> {
+        async fn nearest(&self, _: &Embedding, _: &NoteFilter, _: usize) -> Result<Vec<Match>> {
             unreachable!()
         }
 
-        async fn forget(&self, _: &str) -> Result<u64> {
+        async fn forget(&self, _: &str, _: Option<&Scope>) -> Result<u64> {
             unreachable!()
         }
 
@@ -177,7 +186,11 @@ mod tests {
             unreachable!()
         }
 
-        async fn list(&self, _: Option<&str>, _: usize) -> Result<Vec<Note>> {
+        async fn list(&self, _: &NoteFilter, _: usize) -> Result<Vec<Note>> {
+            unreachable!()
+        }
+
+        async fn edit(&self, _: &str, _: NoteEdit) -> Result<u64> {
             unreachable!()
         }
 
